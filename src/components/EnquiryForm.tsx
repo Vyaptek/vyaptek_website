@@ -1,180 +1,125 @@
-import React, { useState } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { CONTACT_EMAIL } from '../data/site';
+import { EMPTY_ENQUIRY, ENQUIRY_PRODUCTS, submitEnquiry, validateEnquiry, type EnquiryData, type EnquiryErrors } from '../lib/enquiry';
+import type { EnquiryProduct } from '../types';
 import './EnquiryForm.css';
 
-interface FormData {
-    businessName: string;
-    city: string;
-    name: string;
-    mobile: string;
-    email: string;
-    message: string;
-}
-
 interface EnquiryFormProps {
-    onClose?: () => void;
+  initialProduct: EnquiryProduct | null;
+  onDone: () => void;
 }
 
-const EnquiryForm: React.FC<EnquiryFormProps> = ({ onClose }) => {
-    const [formData, setFormData] = useState<FormData>({
-        businessName: '',
-        city: '',
-        name: '',
-        mobile: '',
-        email: '',
-        message: ''
-    });
+type Status = 'idle' | 'sending' | 'sent' | 'failed';
+type TextField = 'businessName' | 'city' | 'name' | 'mobile' | 'email';
 
-    const [isSubmitting, setIsSubmitting] = useState(false);
+const TEXT_FIELDS: { name: TextField; label: string; type: string; autoComplete: string; inputMode?: 'tel' | 'email'; required: boolean }[] = [
+  { name: 'businessName', label: 'Business name', type: 'text', autoComplete: 'organization', required: true },
+  { name: 'city', label: 'City', type: 'text', autoComplete: 'address-level2', required: true },
+  { name: 'name', label: 'Your name', type: 'text', autoComplete: 'name', required: true },
+  { name: 'mobile', label: 'Mobile number', type: 'tel', autoComplete: 'tel-national', inputMode: 'tel', required: true },
+  { name: 'email', label: 'Email (optional)', type: 'email', autoComplete: 'email', inputMode: 'email', required: false },
+];
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
-    };
+export default function EnquiryForm({ initialProduct, onDone }: EnquiryFormProps) {
+  const [data, setData] = useState<EnquiryData>({ ...EMPTY_ENQUIRY, product: initialProduct ?? '' });
+  const [errors, setErrors] = useState<EnquiryErrors>({});
+  const [status, setStatus] = useState<Status>('idle');
+  const sending = useRef(false);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setIsSubmitting(true);
+  const update = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setData((d) => ({ ...d, [name]: value }));
+    setErrors((er) => ({ ...er, [name]: undefined }));
+  };
 
-        try {
-            const response = await fetch("https://formsubmit.co/ajax/tiwarideepesh08@gmail.com", {
-                method: "POST",
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    _subject: `New Enquiry from ${formData.businessName}`,
-                    ...formData
-                })
-            });
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (sending.current) return;
+    const found = validateEnquiry(data);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      document.getElementById(first === 'product' ? 'enquiry-product-hms' : `enquiry-${first}`)?.focus();
+      return;
+    }
+    sending.current = true;
+    setStatus('sending');
+    try {
+      await submitEnquiry(data);
+      setStatus('sent');
+    } catch {
+      setStatus('failed');
+    } finally {
+      sending.current = false;
+    }
+  };
 
-            const result = await response.json();
-
-            if (response.ok) {
-                alert('Thank you! Your enquiry has been sent successfully.');
-                // Reset form
-                setFormData({
-                    businessName: '',
-                    city: '',
-                    name: '',
-                    mobile: '',
-                    email: '',
-                    message: ''
-                });
-                if (onClose) onClose();
-            } else {
-                console.error('Submission failed:', result);
-                alert('Something went wrong. Please try again later.');
-            }
-        } catch (error) {
-            console.error('Error submitting form:', error);
-            alert('Network error. Please try again.');
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
+  if (status === 'sent') {
     return (
-        <div className="enquiry-form-wrapper">
-            <h2>Get in Touch with Us</h2>
-            <form className="enquiry-form" onSubmit={handleSubmit}>
-                <div className="form-group">
-                    <label htmlFor="businessName">Business Name</label>
-                    <input
-                        type="text"
-                        id="businessName"
-                        name="businessName"
-                        value={formData.businessName}
-                        onChange={handleChange}
-                        placeholder="e.g. Apex Healthcare Solutions"
-                        required
-                    />
-                </div>
-
-                <div className="form-group">
-                    <label htmlFor="city">City</label>
-                    <input
-                        type="text"
-                        id="city"
-                        name="city"
-                        value={formData.city}
-                        onChange={handleChange}
-                        placeholder="e.g. Mumbai"
-                        required
-                    />
-                </div>
-
-                <div className="form-group">
-                    <label htmlFor="name">Your Name</label>
-                    <input
-                        type="text"
-                        id="name"
-                        name="name"
-                        value={formData.name}
-                        onChange={handleChange}
-                        placeholder="e.g. John Doe"
-                        required
-                    />
-                </div>
-
-                <div className="form-group">
-                    <label htmlFor="mobile">Mobile Number</label>
-                    <input
-                        type="tel"
-                        id="mobile"
-                        name="mobile"
-                        value={formData.mobile}
-                        onChange={handleChange}
-                        placeholder="e.g. 9876543210"
-                        pattern="[0-9]{10}"
-                        title="Please enter a valid 10-digit mobile number"
-                        required
-                    />
-                </div>
-
-                <div className="form-group full-width">
-                    <label htmlFor="email">Email Address</label>
-                    <input
-                        type="email"
-                        id="email"
-                        name="email"
-                        value={formData.email}
-                        onChange={handleChange}
-                        placeholder="e.g. john@example.com"
-                        required
-                    />
-                </div>
-
-                <div className="form-group full-width">
-                    <label htmlFor="message">Message</label>
-                    <textarea
-                        id="message"
-                        name="message"
-                        value={formData.message}
-                        onChange={handleChange}
-                        placeholder="Tell us about your requirements..."
-                        rows={4}
-                        required
-                    ></textarea>
-                </div>
-
-                <div className="form-actions full-width">
-                    <button
-                        type="submit"
-                        className="submit-btn"
-                        disabled={isSubmitting}
-                        style={{ opacity: isSubmitting ? 0.7 : 1, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
-                    >
-                        {isSubmitting ? 'Sending...' : 'Send Enquiry'}
-                    </button>
-                </div>
-            </form>
-        </div>
+      <div className="enquiry-done" role="status">
+        <CheckCircle2 size={44} aria-hidden="true" />
+        <h2>Thank you!</h2>
+        <p>Your enquiry has been sent. Our team will contact you soon.</p>
+        <button type="button" className="btn btn-primary" onClick={onDone}>Close</button>
+      </div>
     );
-};
+  }
 
-export default EnquiryForm;
+  return (
+    <div className="enquiry">
+      <h2 id="enquiry-title">Request a demo</h2>
+      <p className="enquiry-sub">Tell us about your business and we'll set up a demo.</p>
+      <form noValidate onSubmit={onSubmit} aria-labelledby="enquiry-title" className="enquiry-form">
+        <fieldset className="field full" aria-describedby={errors.product ? 'enquiry-product-error' : undefined}>
+          <legend>Product</legend>
+          <div className="choices">
+            {ENQUIRY_PRODUCTS.map((p) => (
+              <label key={p.id} className="choice">
+                <input type="radio" id={`enquiry-product-${p.id}`} name="product" value={p.id} checked={data.product === p.id} onChange={update} />
+                <span>{p.label}</span>
+              </label>
+            ))}
+          </div>
+          {errors.product && <p className="field-error" id="enquiry-product-error">{errors.product}</p>}
+        </fieldset>
 
+        {TEXT_FIELDS.map((f) => (
+          <div key={f.name} className={`field${f.name === 'email' ? ' full' : ''}`}>
+            <label htmlFor={`enquiry-${f.name}`}>{f.label}</label>
+            <input
+              id={`enquiry-${f.name}`}
+              name={f.name}
+              type={f.type}
+              autoComplete={f.autoComplete}
+              inputMode={f.inputMode}
+              value={data[f.name]}
+              onChange={update}
+              aria-required={f.required}
+              aria-invalid={errors[f.name] ? true : undefined}
+              aria-describedby={errors[f.name] ? `enquiry-${f.name}-error` : undefined}
+            />
+            {errors[f.name] && <p className="field-error" id={`enquiry-${f.name}-error`}>{errors[f.name]}</p>}
+          </div>
+        ))}
+
+        <div className="field full">
+          <label htmlFor="enquiry-message">Message (optional)</label>
+          <textarea id="enquiry-message" name="message" rows={3} value={data.message} onChange={update} />
+        </div>
+
+        {status === 'failed' && (
+          <p className="form-alert full" role="alert">
+            We couldn't send your enquiry. Please email us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> or try again.
+          </p>
+        )}
+
+        <div className="full">
+          <button type="submit" className="btn btn-primary btn-block" disabled={status === 'sending'}>
+            {status === 'sending' ? 'Sending…' : 'Send enquiry'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

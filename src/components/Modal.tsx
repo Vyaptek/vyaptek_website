@@ -1,39 +1,38 @@
-import React, { useEffect } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { createPortal } from 'react-dom';
 import './Modal.css';
 
 interface ModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    children: React.ReactNode;
+  open: boolean;
+  onClose: () => void;
+  label: string;
+  children: ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children }) => {
-    useEffect(() => {
-        if (isOpen) {
-            document.body.style.overflow = 'hidden';
-        } else {
-            document.body.style.overflow = 'unset';
-        }
-        return () => {
-            document.body.style.overflow = 'unset';
-        };
-    }, [isOpen]);
+export default function Modal({ open, onClose, label, children }: ModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
 
-    if (!isOpen) return null;
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
 
-    return createPortal(
-        <div className="modal-overlay" onClick={onClose}>
-            <div className="modal-content" onClick={e => e.stopPropagation()}>
-                <button className="modal-close" onClick={onClose}>
-                    <X size={24} />
-                </button>
-                {children}
-            </div>
-        </div>,
-        document.body
-    );
-};
-
-export default Modal;
+  return (
+    <dialog
+      ref={ref}
+      className="modal"
+      aria-label={label}
+      onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) onClose(); }}
+    >
+      {/* Children stay mounted while closing so focus is still inside the dialog and the browser
+          returns it to the opener; Site remounts the form per open via its `key`. */}
+      <div className="modal-body">{children}</div>
+      <button type="button" className="modal-close" aria-label="Close dialog" onClick={onClose}>
+        <X size={22} aria-hidden="true" />
+      </button>
+    </dialog>
+  );
+}
