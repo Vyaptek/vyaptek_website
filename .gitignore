@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Playwright and screenshot capture
+test-results/
+playwright-report/
+.screenshots-profile/
