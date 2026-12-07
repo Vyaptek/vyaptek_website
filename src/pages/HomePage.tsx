@@ -1,7 +1,9 @@
-import { ArrowRight } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, Check } from 'lucide-react';
 import Reveal from '../components/Reveal';
 import DeviceFrame from '../components/DeviceFrame';
 import CallToAction from '../components/CallToAction';
+import ProductSwitcher from '../components/ProductSwitcher';
 import Features from '../sections/Features';
 import { getProduct, products } from '../data/products';
 import { whyVyaptek } from '../data/site';
@@ -14,9 +16,12 @@ interface HomePageProps {
   onOpenEnquiry: (product: EnquiryProduct | null) => void;
 }
 
-export default function HomePage({ onOpenEnquiry }: HomePageProps) {
+export default function HomePage({ selected, onSelect, onOpenEnquiry }: HomePageProps) {
+  const reduce = useReducedMotion();
   const hms = getProduct('hms');
   const pms = getProduct('pms');
+  const current = getProduct(selected);
+
   return (
     <>
       <section className="hero home-hero">
@@ -61,6 +66,44 @@ export default function HomePage({ onOpenEnquiry }: HomePageProps) {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      <section id="showcase" className="section showcase">
+        <div className="container">
+          <Reveal className="section-head center">
+            <p className="eyebrow">See it in action</p>
+            <h2>Pick a product to preview</h2>
+          </Reveal>
+          <div className="showcase-switcher">
+            <ProductSwitcher products={products} selected={selected} onSelect={onSelect} />
+          </div>
+          <p className="sr-only" aria-live="polite">Showing {current.name}</p>
+          <div id="showcase-panel" role="tabpanel" aria-labelledby={`tab-${selected}`}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={selected}
+                className="showcase-panel"
+                initial={reduce ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? undefined : { opacity: 0, y: -12 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div>
+                  <p className="eyebrow">{current.audience}</p>
+                  <h3 className="showcase-title">{current.name}</h3>
+                  <p>{current.tagline}</p>
+                  <ul className="showcase-list">
+                    {current.highlights.map((h) => (
+                      <li key={h}><Check size={18} aria-hidden="true" /> {h}</li>
+                    ))}
+                  </ul>
+                  <a className="btn btn-primary" href={current.path}>View {current.name} <ArrowRight size={18} aria-hidden="true" /></a>
+                </div>
+                <DeviceFrame shot={current.hero.screenshot} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
       </section>
 

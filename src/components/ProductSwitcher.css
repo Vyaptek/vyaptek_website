@@ -1,0 +1,4 @@
+.switcher { display: inline-flex; gap: 4px; padding: 6px; border-radius: 999px; background: var(--subtle); border: 1px solid var(--border); margin-bottom: 40px; }
+.switcher-tab { min-height: 44px; min-width: 120px; padding: 0 22px; border: 0; border-radius: 999px; background: transparent; font-weight: 650; color: var(--ink-secondary); cursor: pointer; }
+.switcher-tab:hover { color: var(--ink); }
+.switcher-tab[aria-selected='true'] { background: var(--accent); color: var(--accent-text); box-shadow: 0 8px 20px -10px var(--glow-strong); }
