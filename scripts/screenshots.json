@@ -1,0 +1,10 @@
+[
+  { "file": "public/products/pms/pos.jpg", "url": "https://pms.vyaptek.com/", "width": 1440, "height": 900,
+    "note": "POS: open a table order with several items (demo outlet data only)." },
+  { "file": "public/products/pms/admin.jpg", "url": "https://pms.vyaptek.com/admin/", "width": 1440, "height": 900,
+    "note": "Admin panel: reports dashboard or catalogue items list." },
+  { "file": "public/products/pms/captain.jpg", "url": "https://pms.vyaptek.com/captain/", "width": 390, "height": 844,
+    "note": "Captain app: a table order with items added." },
+  { "file": "public/products/hms/dashboard.jpg", "url": "http://localhost:5173/", "width": 1440, "height": 900,
+    "note": "HMS dashboard. Stop this site's dev server, then start ~/hms/hms_webapp (npm run dev) against a demo database. If it uses another port, edit this URL." }
+]
