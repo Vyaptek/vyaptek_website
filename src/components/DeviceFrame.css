@@ -1,0 +1,10 @@
+.device { position: relative; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); overflow: hidden; }
+.device-desktop { border-radius: 14px; }
+.device-bar { display: flex; gap: 6px; padding: 10px 12px; background: var(--subtle); border-bottom: 1px solid var(--border); }
+.device-bar span { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+.device-phone { border-radius: 34px; padding: 10px; background: #111111; border-color: #111111; width: 100%; max-width: 260px; margin-inline: auto; }
+.device-phone .device-screen { border-radius: 24px; }
+.device-screen { overflow: hidden; background: linear-gradient(135deg, var(--accent-soft), var(--subtle)); }
+.device-screen img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.float { animation: float 7s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-10px); } }

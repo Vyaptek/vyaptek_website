@@ -1,0 +1,11 @@
+.home-collage { position: relative; padding-bottom: 14%; }
+.collage-back { width: 88%; }
+.collage-front { position: absolute; right: 0; bottom: 0; width: 68%; }
+.product-cards { list-style: none; display: grid; gap: 20px; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .product-cards { grid-template-columns: 1fr 1fr; } }
+.product-card { border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm); overflow: hidden; transition-property: transform, box-shadow; }
+.product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+.product-card-inner { height: 100%; padding: 32px; background: linear-gradient(160deg, var(--accent-soft), var(--surface) 55%); }
+.product-card h3 { font-size: 1.75rem; margin-bottom: 8px; }
+.product-card p:not(.eyebrow) { margin-bottom: 24px; }
+.notfound { min-height: 60vh; }

@@ -1,55 +1,61 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import DownloadButton from './DownloadButton';
+import type { PageId } from '../types';
 import './Navbar.css';
 
+const LINKS: { id: PageId; label: string; href: string }[] = [
+  { id: 'home', label: 'Home', href: '/' },
+  { id: 'hms', label: 'HMS', href: '/hms/' },
+  { id: 'pms', label: 'PMS', href: '/pms/' },
+];
+
 interface NavbarProps {
+  current: PageId;
   onOpenEnquiry: () => void;
 }
 
-const Navbar: React.FC<NavbarProps> = ({ onOpenEnquiry }) => {
+export default function Navbar({ current, onOpenEnquiry }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const handleRequestDemo = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setMobileMenuOpen(false);
-    onOpenEnquiry();
-  };
-
   return (
-    <nav className={`navbar ${scrolled ? 'scrolled' : ''}`}>
-      <div className="container nav-container">
-        <a href="#" className="logo">
-          <img src="./Vyaptek_logo.svg" alt="Vyaptek Logo" className="brand-logo" />
+    <header className={`navbar${scrolled ? ' is-scrolled' : ''}`}>
+      <a className="skip-link" href="#main">Skip to content</a>
+      <div className="container nav-inner">
+        <a href="/" className="brand">
+          <img src="/Vyaptek_logo.svg" alt="" width={32} height={32} />
           <span>Vyaptek</span>
         </a>
-
         <button
-          className="mobile-toggle"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          type="button"
+          className="nav-toggle"
+          aria-label={open ? 'Close menu' : 'Open menu'}
+          aria-expanded={open}
+          aria-controls="main-nav"
+          onClick={() => setOpen((o) => !o)}
         >
-          {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+          {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
         </button>
-
-        <ul className={`nav-links ${mobileMenuOpen ? 'open' : ''}`}>
-          <li><a href="#home" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Home</a></li>
-          <li><a href="#modules" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Modules</a></li>
-          <li><a href="#features" className="nav-link" onClick={() => setMobileMenuOpen(false)}>Features</a></li>
-          <li><a href="#contact" className="btn btn-outline" onClick={handleRequestDemo}>Request Demo</a></li>
-          <li><DownloadButton className="btn btn-secondary" /></li>
-        </ul>
+        <nav id="main-nav" aria-label="Main" className={`nav${open ? ' is-open' : ''}`}>
+          <ul className="nav-links">
+            {LINKS.map((l) => (
+              <li key={l.id}>
+                <a href={l.href} className="nav-link" aria-current={current === l.id ? 'page' : undefined}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => { setOpen(false); onOpenEnquiry(); }}>
+            Request a demo
+          </button>
+        </nav>
       </div>
-    </nav>
+    </header>
   );
-};
-
-export default Navbar;
+}

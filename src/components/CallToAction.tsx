@@ -1,26 +1,25 @@
-import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import Reveal from './Reveal';
 import './CallToAction.css';
 
 interface CallToActionProps {
-    onOpen: () => void;
+  title: string;
+  description: string;
+  onOpen: () => void;
 }
 
-const CallToAction: React.FC<CallToActionProps> = ({ onOpen }) => {
-    return (
-        <section className="cta-section" id="contact">
-            <div className="cta-container">
-                <h2 className="cta-title">Ready to Transform Your Healthcare Operations?</h2>
-                <p className="cta-description">
-                    Join leading hospitals that trust Vyaptek for their ERP needs.
-                    Streamline workflows, reduce costs, and improve patient care today.
-                </p>
-                <button onClick={onOpen} className="cta-button">
-                    Request a Demo <ArrowRight size={20} />
-                </button>
-            </div>
-        </section>
-    );
-};
-
-export default CallToAction;
+export default function CallToAction({ title, description, onOpen }: CallToActionProps) {
+  return (
+    <section className="section">
+      <div className="container">
+        <Reveal className="cta">
+          <h2>{title}</h2>
+          <p>{description}</p>
+          <button type="button" className="btn btn-primary" onClick={onOpen}>
+            Request a demo <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
