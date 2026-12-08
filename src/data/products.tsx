@@ -15,7 +15,7 @@ export const products: ProductConfig[] = [
     hero: {
       title: 'Run your entire hospital from one system',
       subtitle: 'Vyaptek HMS brings patients, OPD, IPD, pharmacy, diagnostics and billing together in one secure, easy-to-use system your staff can learn in days.',
-      screenshot: { src: '/products/hms/dashboard.jpg', alt: 'Vyaptek HMS dashboard', width: 1440, height: 900, device: 'desktop' },
+      screenshot: { src: '/products/hms/dashboard.jpg', alt: 'Vyaptek HMS dashboard', width: 1440, height: 860, device: 'desktop' },
     },
     highlights: ['Patient, OPD and IPD management', 'Pharmacy, pathology and radiology', 'Billing, TPA and financial reports'],
     apps: [],
