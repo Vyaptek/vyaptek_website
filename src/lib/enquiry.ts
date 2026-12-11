@@ -12,9 +12,12 @@ export interface EnquiryData {
 
 export type EnquiryErrors = Partial<Record<keyof EnquiryData, string>>;
 
-/** FormSubmit alias for info@vyaptek.com (spec FR-3: no mailbox address in shipped code). Set during the one-time setup above. */
+/** Portal enquiry endpoint (spec 002 FR-6); falls back to FormSubmit alias if not configured. */
 const FORMSUBMIT_ALIAS = 'REPLACE_WITH_ALIAS_FROM_SETUP';
-export const ENQUIRY_ENDPOINT = `https://formsubmit.co/ajax/${FORMSUBMIT_ALIAS}`;
+export const ENQUIRY_ENDPOINT =
+  import.meta.env.VITE_PORTAL_ENQUIRY_URL ||
+  `https://portal.vyaptek.com/api/public/enquiry`;
+export const FALLBACK_EMAIL_ENDPOINT = `https://formsubmit.co/ajax/${FORMSUBMIT_ALIAS}`;
 
 export const ENQUIRY_PRODUCTS: { id: EnquiryProduct; label: string }[] = [
   { id: 'hms', label: 'Vyaptek HMS' },

@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "vyaptek-hospitalityos"
+  },
+  "targets": {
+    "vyaptek-hospitalityos": {
+      "hosting": {
+        "portal": [
+          "vyaptek-portal"
+        ]
+      }
+    }
+  }
+}

@@ -3,6 +3,8 @@ import { CONTACT_EMAIL } from '../data/site';
 import { products } from '../data/products';
 import './Footer.css';
 
+const PORTAL_URL = import.meta.env.VITE_PORTAL_URL || 'https://portal.vyaptek.com';
+
 export default function Footer() {
   return (
     <footer className="footer">
@@ -29,6 +31,7 @@ export default function Footer() {
       </div>
       <div className="container footer-bottom">
         <p>© {new Date().getFullYear()} Vyaptek. All rights reserved.</p>
+        <a href={PORTAL_URL} className="footer-staff-link">Staff sign-in</a>
       </div>
     </footer>
   );

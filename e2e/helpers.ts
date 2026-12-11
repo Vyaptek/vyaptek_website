@@ -43,7 +43,7 @@ export async function tabTo(page: Page, selector: string, max = 60): Promise<voi
 
 export async function mockEnquiry(page: Page, opts: { status?: number; delayMs?: number } = {}): Promise<unknown[]> {
   const bodies: unknown[] = [];
-  await page.route('https://formsubmit.co/**', async (route) => {
+  const handler = async (route: Parameters<Parameters<Page['route']>[1]>[0]) => {
     bodies.push(route.request().postDataJSON());
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
     const failed = (opts.status ?? 200) >= 400;
@@ -52,6 +52,8 @@ export async function mockEnquiry(page: Page, opts: { status?: number; delayMs?:
       contentType: 'application/json',
       body: JSON.stringify({ success: failed ? 'false' : 'true' }),
     });
-  });
+  };
+  await page.route('https://formsubmit.co/**', handler);
+  await page.route('**/api/public/enquiry', handler);
   return bodies;
 }

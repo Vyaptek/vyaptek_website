@@ -8,5 +8,6 @@
 .footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; color: #E2E8F0; text-decoration: none; }
 .footer a:hover { color: #FFFFFF; text-decoration: underline; }
 .footer :focus-visible { outline-color: #FFFFFF; }
-.footer-bottom { border-top: 1px solid rgb(255 255 255 / 0.12); margin-top: 40px; padding-top: 20px; }
+.footer-bottom { border-top: 1px solid rgb(255 255 255 / 0.12); margin-top: 40px; padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .footer-bottom p { font-size: 0.875rem; margin: 0; max-width: none; }
+.footer-staff-link { font-size: 0.875rem; }

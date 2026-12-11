@@ -7,6 +7,9 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 // One HTML file per public address so each loads directly on GitHub Pages (spec 001 FR-1, AC-1.3).
 export default defineConfig({
   plugins: [react(), tsconfigPaths()],
+  css: {
+    postcss: {},
+  },
   base: '/',
   appType: 'mpa',
   build: {

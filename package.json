@@ -15,7 +15,16 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "capture:screenshots": "node scripts/capture-screenshots.mjs"
+    "capture:screenshots": "node scripts/capture-screenshots.mjs",
+    "portal:dev": "npm --prefix portal run dev",
+    "portal:build": "npm --prefix portal run build",
+    "portal:test": "npm --prefix portal test",
+    "portal:typecheck": "npm --prefix portal run typecheck",
+    "functions:build": "npm --prefix functions run build",
+    "functions:test": "npm --prefix functions test",
+    "functions:typecheck": "npm --prefix functions run typecheck",
+    "test:e2e:portal": "playwright test -c playwright.portal.config.ts",
+    "emulators:start": "firebase emulators:start --only auth,firestore,functions,hosting"
   },
   "dependencies": {
     "framer-motion": "^12.23.26",
