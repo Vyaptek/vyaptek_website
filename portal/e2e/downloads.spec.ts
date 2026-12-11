@@ -253,9 +253,9 @@ test.describe.serial('Feature 003: Protected Installer Downloads (AC-1.1–AC-4.
     // AC-4.1, AC-4.2: Admin views Download Log and filters for Vikram's PMS download
     await page.getByRole('link', { name: 'Download Log' }).click();
     await expect(page).toHaveURL(/\/admin\/downloads$/);
-    await expect(page.getByText('VyaptekPMS-Setup-0.1.0.exe').first()).toBeVisible();
+    await expect(page.locator('table').getByText('VyaptekPMS-Setup-0.1.0.exe').first()).toBeVisible();
     await page.getByLabel('Product').selectOption('pms');
-    await expect(page.getByText('Vikram Support').first()).toBeVisible();
+    await expect(page.locator('table').getByText('Vikram Support').first()).toBeVisible();
 
     // AC-2.6: Toggle download access Off for Vikram from Users page
     await page.getByRole('link', { name: 'Users' }).click();

@@ -9,6 +9,13 @@
           "vyaptek-portal"
         ]
       }
+    },
+    "demo-vyaptek-portal": {
+      "hosting": {
+        "portal": [
+          "demo-vyaptek-portal"
+        ]
+      }
     }
   }
 }

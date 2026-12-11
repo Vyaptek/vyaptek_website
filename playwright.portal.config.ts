@@ -12,19 +12,25 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-functional',
-      testMatch: /(portal|downloads)\.spec\.ts/,
+      testMatch: /portal\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'downloads-functional',
+      testMatch: /downloads\.spec\.ts/,
+      dependencies: ['desktop-functional'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'desktop-a11y',
       testMatch: /a11y-layout\.spec\.ts/,
-      dependencies: ['desktop-functional'],
+      dependencies: ['downloads-functional'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'mobile-a11y',
       testMatch: /a11y-layout\.spec\.ts/,
-      dependencies: ['desktop-functional'],
+      dependencies: ['downloads-functional'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 360, height: 800 } },
     },
   ],
