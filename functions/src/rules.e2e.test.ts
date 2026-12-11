@@ -95,6 +95,18 @@ describe('Firestore security rules (FR-1, FR-2, NFR Security)', () => {
       await setDoc(doc(db, 'auditLogs', 'log1'), {
         action: 'auth.login',
       });
+      await setDoc(doc(db, 'installerCatalogInternal', 'hms'), {
+        repo: 'Vyaptek/hms_installer',
+        assetId: 123,
+      });
+      await setDoc(doc(db, 'downloadTickets', 't1'), {
+        uid: 'salesA',
+      });
+      await setDoc(doc(db, 'downloadLogs', 'dl1'), {
+        uid: 'salesA',
+        product: 'hms',
+        downloadedAtMs: Date.now(),
+      });
     });
   });
 
@@ -137,5 +149,18 @@ describe('Firestore security rules (FR-1, FR-2, NFR Security)', () => {
 
     await assertFails(getDoc(doc(salesA, 'auditLogs', 'log1')));
     await assertSucceeds(getDoc(doc(admin, 'auditLogs', 'log1')));
+  });
+
+  it('denies client access to installerCatalogInternal/downloadTickets and restricts downloadLogs to Admin read-only', async () => {
+    const salesA = testEnv.authenticatedContext('salesA', { sessionVersion: 1 }).firestore();
+    const support = testEnv.authenticatedContext('support1', { sessionVersion: 1 }).firestore();
+    const admin = testEnv.authenticatedContext('admin1', { sessionVersion: 1 }).firestore();
+
+    await assertFails(getDoc(doc(admin, 'installerCatalogInternal', 'hms')));
+    await assertFails(getDoc(doc(admin, 'downloadTickets', 't1')));
+    await assertFails(setDoc(doc(admin, 'downloadLogs', 'dl2'), { uid: 'admin1' }));
+    await assertFails(getDoc(doc(salesA, 'downloadLogs', 'dl1')));
+    await assertFails(getDoc(doc(support, 'downloadLogs', 'dl1')));
+    await assertSucceeds(getDoc(doc(admin, 'downloadLogs', 'dl1')));
   });
 });

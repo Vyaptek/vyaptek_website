@@ -158,7 +158,15 @@ export class FakeFirestore {
 export function createMockRes() {
   const res = {
     statusCode: 200,
+    headers: {} as Record<string, string | string[]>,
     body: undefined as unknown,
+    setHeader(name: string, value: string | string[]) {
+      this.headers[name.toLowerCase()] = value;
+      return this;
+    },
+    getHeader(name: string) {
+      return this.headers[name.toLowerCase()];
+    },
     status(code: number) {
       this.statusCode = code;
       return this;

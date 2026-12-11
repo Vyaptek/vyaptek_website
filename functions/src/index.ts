@@ -1,5 +1,7 @@
 import { onRequest } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onTaskDispatched } from 'firebase-functions/v2/tasks';
+import { defineSecret } from 'firebase-functions/params';
 import express from 'express';
 import cors from 'cors';
 import { createRequireAuth, requireRole } from './middleware/auth';
@@ -12,6 +14,17 @@ import { createTeamAuditHandlers } from './admin/teamAudit';
 import { createLeadsHandlers } from './leads/leads';
 import { createAgendaHandlers } from './agenda/agenda';
 import { createEnquiryHandlers } from './enquiry/publicEnquiry';
+import {
+  createCatalogHandler,
+  pruneExpiredTickets,
+  syncAllInstallers,
+} from './downloads/catalogSync';
+import { createTicketHandler } from './downloads/ticket';
+import { createDownloadStreamApp } from './downloads/stream';
+
+const githubInstallerToken = defineSecret('GITHUB_INSTALLER_TOKEN');
+const runtimeSecrets =
+  process.env.FUNCTIONS_EMULATOR === 'true' ? [] : [githubInstallerToken];
 
 export const app = express();
 app.use(cors({ origin: true }));
@@ -79,7 +92,37 @@ app.post('/api/admin/audit-logs/purge', ...adminOnly, teamAudit.purgeAuditLogs);
 app.post('/api/public/enquiry', enquiry.publicEnquiry);
 app.post('/api/internal/retry-enquiry', enquiry.retryEnquiry);
 
-export const api = onRequest({ region: 'asia-south1' }, app);
+// Protected Installer Downloads (Feature 003)
+app.get('/api/downloads/catalog', authMw, createCatalogHandler());
+app.post('/api/downloads/ticket', authMw, createTicketHandler());
+
+export const api = onRequest(
+  { region: 'asia-south1', secrets: runtimeSecrets },
+  app,
+);
+
+export const downloadStream = onRequest(
+  {
+    region: 'asia-southeast1',
+    timeoutSeconds: 3600,
+    memory: '512MiB',
+    concurrency: 20,
+    maxInstances: 10,
+    secrets: runtimeSecrets,
+  },
+  createDownloadStreamApp(),
+);
+
+export const syncInstallerCatalog = onSchedule(
+  {
+    schedule: 'every 15 minutes',
+    region: 'asia-south1',
+    secrets: runtimeSecrets,
+  },
+  async () => {
+    await Promise.all([syncAllInstallers(), pruneExpiredTickets()]);
+  },
+);
 
 export const retryEnquiryTask = onTaskDispatched(
   {

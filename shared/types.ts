@@ -190,3 +190,47 @@ export interface TeamMemberSummary {
   pendingCount: number;
   overdueCount: number;
 }
+
+export type InstallerProduct = 'hms' | 'pms';
+export const INSTALLER_PRODUCTS: InstallerProduct[] = ['hms', 'pms'];
+
+export type CatalogSourceStatus = 'ok' | 'unavailable' | 'auth_error';
+
+export interface CatalogProductDto {
+  product: InstallerProduct;
+  displayName: string;
+  available: boolean;
+  version: string | null;
+  releaseDateIst: string | null;
+  publishedAtMs: number | null;
+  fileName: string | null;
+  fileSizeBytes: number | null;
+  sha256: string | null;
+}
+
+export interface CatalogResponseDto {
+  downloadEnabled: boolean;
+  sourceStatus: CatalogSourceStatus;
+  credentialInvalid?: boolean;
+  products: CatalogProductDto[];
+}
+
+export interface DownloadTicketResponse {
+  ticketId: string;
+  downloadPath: string;
+  fileName: string;
+  version: string;
+  expiresAtMs: number;
+}
+
+export interface DownloadLogEntry {
+  id: string;
+  uid: string;
+  username: string;
+  userFullName: string;
+  role: Role;
+  product: InstallerProduct;
+  version: string;
+  fileName: string;
+  downloadedAtMs: number;
+}

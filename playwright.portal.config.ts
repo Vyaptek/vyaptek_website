@@ -12,7 +12,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop-functional',
-      testMatch: /portal\.spec\.ts/,
+      testMatch: /(portal|downloads)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {

@@ -3,6 +3,8 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
   ClipboardList,
+  Download,
+  History,
   LogOut,
   Menu,
   PlusCircle,
@@ -46,10 +48,14 @@ export default function Shell({ children }: { children: ReactNode }) {
       { to: '/leads/new', label: 'Add Lead', icon: <PlusCircle size={18} aria-hidden="true" /> },
       { to: '/admin/releases', label: 'Release Requests', icon: <UserCheck size={18} aria-hidden="true" /> },
       { to: '/admin/users', label: 'Users', icon: <Users size={18} aria-hidden="true" /> },
+      { to: '/admin/downloads', label: 'Download Log', icon: <History size={18} aria-hidden="true" /> },
       { to: '/admin/audit', label: 'Audit Log', icon: <ShieldCheck size={18} aria-hidden="true" /> },
     );
   }
-  navItems.push({ to: '/account', label: 'Account', icon: <UserCheck size={18} aria-hidden="true" /> });
+  navItems.push(
+    { to: '/downloads', label: 'Downloads', icon: <Download size={18} aria-hidden="true" /> },
+    { to: '/account', label: 'Account', icon: <UserCheck size={18} aria-hidden="true" /> },
+  );
 
   const handleSignOut = async () => {
     await logout();

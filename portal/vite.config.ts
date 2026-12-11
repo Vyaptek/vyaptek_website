@@ -28,6 +28,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path,
       },
+      '/dl': {
+        target: 'http://127.0.0.1:5001/demo-vyaptek-portal/asia-southeast1/downloadStream',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/dl/, ''),
+      },
     },
   },
   test: {

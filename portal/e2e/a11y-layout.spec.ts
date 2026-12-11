@@ -30,7 +30,9 @@ test('FR-7: 360px mobile layout has no horizontal scroll and passes WCAG 2.1 AA'
     ['/admin/leads', 'All Leads'],
     ['/leads/new', 'Add Lead'],
     ['/admin/users', 'Staff Users'],
+    ['/admin/downloads', 'Download Log'],
     ['/admin/audit', 'Audit Log'],
+    ['/downloads', 'Installer Downloads'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: heading })).toBeVisible();

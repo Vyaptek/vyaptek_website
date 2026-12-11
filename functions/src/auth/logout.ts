@@ -1,6 +1,7 @@
 import type { Response } from 'express';
 import { adminAuth, adminDb } from '../lib/firebaseAdmin';
 import { writeAuditLog } from '../audit/logger';
+import { clearDownloadSessionCookie } from '../downloads/sessionCookie';
 import type { AuthenticatedRequest } from '../middleware/auth';
 
 export interface LogoutDeps {
@@ -41,6 +42,7 @@ export function createLogoutHandler(deps: LogoutDeps = {}) {
       db,
     );
 
+    clearDownloadSessionCookie(req, res);
     res.json({ ok: true });
   };
 }

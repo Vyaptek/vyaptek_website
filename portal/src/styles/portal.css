@@ -432,3 +432,14 @@
   color: var(--ink-secondary);
   background: var(--subtle);
 }
+
+.mono-wrap {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  background: var(--subtle);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}

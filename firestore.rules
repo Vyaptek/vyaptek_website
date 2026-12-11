@@ -75,5 +75,18 @@ service cloud.firestore {
     match /rateLimits/{ipHash} {
       allow read, write: if false;
     }
+
+    match /installerCatalogInternal/{docId} {
+      allow read, write: if false;
+    }
+
+    match /downloadTickets/{ticketId} {
+      allow read, write: if false;
+    }
+
+    match /downloadLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
   }
 }

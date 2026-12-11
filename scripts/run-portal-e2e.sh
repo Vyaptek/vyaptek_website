@@ -8,6 +8,8 @@ export BOOTSTRAP_ADMIN_USERNAME="admin"
 export BOOTSTRAP_ADMIN_NAME="Vyaptek Admin"
 export BOOTSTRAP_ADMIN_MOBILE="9999999999"
 export BOOTSTRAP_ADMIN_TEMP_PASSWORD="TempAdmin123!"
+export GITHUB_API_BASE_URL="${GITHUB_API_BASE_URL:-http://127.0.0.1:18081}"
+export GITHUB_INSTALLER_TOKEN="${GITHUB_INSTALLER_TOKEN:-mock-e2e-pat}"
 
 ./functions/node_modules/.bin/tsx functions/scripts/bootstrap-admin.ts
 npx playwright test -c playwright.portal.config.ts

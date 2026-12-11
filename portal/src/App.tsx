@@ -10,6 +10,7 @@ import MyAgendaPage from './pages/agenda/MyAgendaPage';
 import MyLeadsPage from './pages/leads/MyLeadsPage';
 import LeadFormPage from './pages/leads/LeadFormPage';
 import LeadDetailPage from './pages/leads/LeadDetailPage';
+import DownloadsPage from './pages/DownloadsPage';
 
 const TeamPage = lazy(() => import('./pages/admin/TeamPage'));
 const PersonAgendaPage = lazy(() => import('./pages/admin/PersonAgendaPage'));
@@ -17,6 +18,7 @@ const AllLeadsPage = lazy(() => import('./pages/admin/AllLeadsPage'));
 const ReleaseRequestsPage = lazy(() => import('./pages/admin/ReleaseRequestsPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
+const DownloadLogPage = lazy(() => import('./pages/admin/DownloadLogPage'));
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -45,6 +47,7 @@ export default function App() {
             <Route path="/change-password" element={<ChangePasswordPage />} />
             <Route element={<ShellOutlet />}>
               <Route path="/" element={<HomeRedirect />} />
+              <Route path="/downloads" element={<DownloadsPage />} />
               <Route path="/account" element={<AccountPage />} />
 
               <Route element={<RequireRole roles={['sales', 'support']} />}>
@@ -63,6 +66,7 @@ export default function App() {
                 <Route path="/admin/leads" element={<AllLeadsPage />} />
                 <Route path="/admin/releases" element={<ReleaseRequestsPage />} />
                 <Route path="/admin/users" element={<UsersPage />} />
+                <Route path="/admin/downloads" element={<DownloadLogPage />} />
                 <Route path="/admin/audit" element={<AuditLogPage />} />
               </Route>
 
