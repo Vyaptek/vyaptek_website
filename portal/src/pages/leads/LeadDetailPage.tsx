@@ -4,6 +4,7 @@ import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/fires
 import {
   LEAD_STATUSES,
   LOST_REASONS,
+  type AgendaItemType,
   type Lead,
   type LeadHistoryEntry,
   type LeadStatus,
@@ -36,6 +37,7 @@ export default function LeadDetailPage() {
   const [releaseReason, setReleaseReason] = useState('');
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleType, setScheduleType] = useState<AgendaItemType | undefined>(undefined);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -219,13 +221,28 @@ export default function LeadDetailPage() {
 
           <div className="row">
             {lead.ownerId && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setScheduleOpen(true)}
-              >
-                Schedule agenda item
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setScheduleType('Follow-up');
+                    setScheduleOpen(true);
+                  }}
+                >
+                  Schedule follow-up
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setScheduleType(undefined);
+                    setScheduleOpen(true);
+                  }}
+                >
+                  Schedule agenda item
+                </button>
+              </>
             )}
             {user?.role === 'sales' && !lead.releaseRequested && (
               <button
@@ -363,6 +380,7 @@ export default function LeadDetailPage() {
         kind="sales"
         ownerId={lead.ownerId ?? user?.uid ?? ''}
         fixedLead={lead}
+        defaultType={scheduleType}
         onSaved={() => {
           setNotice('Agenda item scheduled.');
           void load();

@@ -118,6 +118,7 @@ Vyaptek's sales and support staff have no shared place to record leads, plan the
 - [ ] **AC-5.5** Given an agenda item whose start time has passed and is not Done or Cancelled When the agenda is shown Then the item is marked Overdue, and today's agenda also lists overdue items from earlier days at the top
 - [ ] **AC-5.6** Given an agenda item When the salesperson reschedules or cancels it Then the change is recorded in the linked lead's history
 - [ ] **AC-5.7** Given a salesperson creating an agenda item When they try to link it to a lead they do not own Then that lead is not offered and cannot be selected
+- [ ] **AC-5.8** Given a salesperson marking a lead-linked agenda item Done (e.g. a visit where the customer asked them to come back) When they tick "Schedule a follow-up" and choose a future date and time Then a new Pending item (default type Follow-up) is created on the same lead and owner, the outcome history entry notes the follow-up, and no new lead is created
 
 ### Story 6: Support day agenda
 

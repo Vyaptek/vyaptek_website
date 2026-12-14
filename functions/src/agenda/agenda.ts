@@ -270,6 +270,90 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
     }
 
     const nowMs = now();
+
+    // Optional follow-up (AC-5.8): a sales visit that ends with "come back later"
+    // schedules the next item on the same lead instead of creating a new lead.
+    const followUpRaw = req.body?.followUp;
+    let followUpItem: AgendaItem | null = null;
+    let followUpRef: FirebaseFirestore.DocumentReference | null = null;
+    if (followUpRaw !== undefined && followUpRaw !== null) {
+      if (existing.kind !== 'sales' || !existing.leadId) {
+        res.status(400).json({ error: 'Follow-ups can only be scheduled for items linked to a lead' });
+        return;
+      }
+      if (existing.state !== 'Pending') {
+        res.status(409).json({ error: 'This item is no longer pending' });
+        return;
+      }
+      const fuDurationRaw = followUpRaw.durationMinutes;
+      const fuInput = {
+        kind: 'sales' as const,
+        type: String(followUpRaw.type ?? 'Follow-up').trim() as AgendaItemType,
+        date: String(followUpRaw.date ?? '').trim(),
+        startTime: String(followUpRaw.startTime ?? '').trim(),
+        durationMinutes:
+          fuDurationRaw === undefined || fuDurationRaw === null || fuDurationRaw === ''
+            ? null
+            : Number(fuDurationRaw),
+        location: String(followUpRaw.location ?? existing.location ?? '').trim(),
+        notes: String(followUpRaw.notes ?? '').trim(),
+        leadId: existing.leadId,
+      };
+      const fuErrors = validateAgendaInput(fuInput);
+      if (Object.keys(fuErrors).length > 0) {
+        res.status(400).json({ error: 'Check the follow-up fields', errors: fuErrors });
+        return;
+      }
+      const fuStartAtUtcMs = istToUtcDate(fuInput.date, fuInput.startTime).getTime();
+      if (fuStartAtUtcMs <= nowMs) {
+        res.status(400).json({
+          error: 'Follow-up must be in the future',
+          errors: { date: 'Choose a future date and time' },
+        });
+        return;
+      }
+      const leadSnap = await db.collection('leads').doc(existing.leadId).get();
+      if (!leadSnap.exists) {
+        res.status(404).json({ error: 'Linked lead not found' });
+        return;
+      }
+      const leadData = { ...(leadSnap.data() as Lead), id: leadSnap.id };
+      if (leadData.ownerId !== existing.ownerId) {
+        res.status(403).json({ error: 'This lead is no longer owned by this salesperson' });
+        return;
+      }
+
+      followUpRef = db.collection('agendaItems').doc();
+      followUpItem = {
+        id: followUpRef.id,
+        kind: 'sales',
+        ownerId: existing.ownerId,
+        ownerName: existing.ownerName,
+        date: fuInput.date,
+        startTime: fuInput.startTime,
+        startAtUtcMs: fuStartAtUtcMs,
+        durationMinutes: fuInput.durationMinutes,
+        type: fuInput.type,
+        location: fuInput.location,
+        notes: fuInput.notes,
+        state: 'Pending',
+        outcome: null,
+        completedAtMs: null,
+        leadId: leadData.id,
+        leadBusinessName: leadData.businessName,
+        leadContactMobile: leadData.mobile,
+        leadStatus: leadData.status,
+        createdBy: actor.uid,
+        createdByName: actor.fullName,
+        createdByAdmin: actor.role === 'admin',
+        updatedBy: actor.uid,
+        updatedByName: actor.fullName,
+        updatedByAdmin: false,
+        createdAtMs: nowMs,
+        updatedAtMs: nowMs,
+      };
+    }
+
     const batch = db.batch();
     batch.update(itemRef, {
       state: 'Done',
@@ -282,10 +366,22 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
       updatedAt: Timestamp.fromMillis(nowMs),
     });
 
+    if (followUpRef && followUpItem) {
+      batch.set(followUpRef, {
+        ...followUpItem,
+        startAtUtc: Timestamp.fromMillis(followUpItem.startAtUtcMs),
+        createdAt: Timestamp.fromMillis(nowMs),
+        updatedAt: Timestamp.fromMillis(nowMs),
+      });
+    }
+
     if (existing.kind === 'sales' && existing.leadId) {
+      const followUpNote = followUpItem
+        ? ` — ${followUpItem.type} scheduled for ${formatIstDate(followUpItem.date)} ${formatIstTime(followUpItem.startTime)}`
+        : '';
       batch.set(db.collection('leads').doc(existing.leadId).collection('history').doc(), {
         type: 'agenda_outcome',
-        message: `${existing.type} marked Done (${formatIstDate(existing.date)}): ${outcome}`,
+        message: `${existing.type} marked Done (${formatIstDate(existing.date)}): ${outcome}${followUpNote}`,
         actorId: actor.uid,
         actorName: actor.fullName,
         createdAtMs: nowMs,
@@ -303,6 +399,7 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
         completedAtMs: nowMs,
         updatedAtMs: nowMs,
       },
+      followUpItem,
     });
   };
 

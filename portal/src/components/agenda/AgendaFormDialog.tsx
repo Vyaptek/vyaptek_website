@@ -22,6 +22,7 @@ interface AgendaFormDialogProps {
   ownerId: string;
   fixedLead?: Lead;
   defaultDate?: string;
+  defaultType?: AgendaItemType;
   existingItem?: AgendaItem | null;
   onSaved: () => void;
 }
@@ -33,6 +34,7 @@ export default function AgendaFormDialog({
   ownerId,
   fixedLead,
   defaultDate,
+  defaultType,
   existingItem,
   onSaved,
 }: AgendaFormDialogProps) {
@@ -72,7 +74,7 @@ export default function AgendaFormDialog({
       setProduct(existingItem.product ?? 'HMS');
       setContactMobile(existingItem.contactMobile ?? '');
     } else {
-      setType(types[0]);
+      setType(defaultType && types.includes(defaultType as never) ? defaultType : types[0]);
       setDate(defaultDate || todayIst());
       setStartTime('10:00');
       setDurationMinutes('');
@@ -83,7 +85,7 @@ export default function AgendaFormDialog({
       setProduct('HMS');
       setContactMobile('');
     }
-  }, [open, existingItem, defaultDate, fixedLead?.id, types]);
+  }, [open, existingItem, defaultDate, defaultType, fixedLead?.id, types]);
 
   useEffect(() => {
     if (!open || kind !== 'sales' || fixedLead || isEdit || !ownerId) return;
