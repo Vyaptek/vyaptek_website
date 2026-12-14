@@ -97,7 +97,7 @@ app.get('/api/downloads/catalog', authMw, createCatalogHandler());
 app.post('/api/downloads/ticket', authMw, createTicketHandler());
 
 export const api = onRequest(
-  { region: 'us-central1', secrets: runtimeSecrets },
+  { region: 'asia-south1', secrets: runtimeSecrets },
   app,
 );
 
@@ -116,7 +116,7 @@ export const downloadStream = onRequest(
 export const syncInstallerCatalog = onSchedule(
   {
     schedule: 'every 15 minutes',
-    region: 'us-central1',
+    region: 'asia-south1',
     secrets: runtimeSecrets,
   },
   async () => {
@@ -126,7 +126,7 @@ export const syncInstallerCatalog = onSchedule(
 
 export const retryEnquiryTask = onTaskDispatched(
   {
-    region: 'us-central1',
+    region: 'asia-south1',
     retryConfig: {
       maxAttempts: 25,
       minBackoffSeconds: 60,
