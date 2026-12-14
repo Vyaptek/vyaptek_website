@@ -4,6 +4,7 @@ import type { AuditLogEntry, StaffUser } from '@shared/types';
 import { formatIstDateTime, istStartOfDayUtcMs, addDaysIst } from '@shared/ist';
 import { db } from '../../lib/firebase';
 import { apiFetch } from '../../lib/api';
+import { listStaffUsers } from '../../lib/users';
 import ModalDialog from '../../components/ModalDialog';
 
 export default function AuditLogPage() {
@@ -26,7 +27,7 @@ export default function AuditLogPage() {
     try {
       const [logsSnap, usersRes] = await Promise.all([
         getDocs(query(collection(db, 'auditLogs'), orderBy('createdAtMs', 'desc'), limit(300))),
-        apiFetch<{ users: StaffUser[] }>('/api/admin/users'),
+        listStaffUsers(),
       ]);
       setLogs(logsSnap.docs.map((d) => ({ ...(d.data() as AuditLogEntry), id: d.id })));
       setUsers(usersRes.users);

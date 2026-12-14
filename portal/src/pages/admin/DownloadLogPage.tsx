@@ -3,7 +3,7 @@ import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { INSTALLER_PRODUCTS, type DownloadLogEntry, type InstallerProduct, type StaffUser } from '@shared/types';
 import { addDaysIst, formatIstDateTime, istStartOfDayUtcMs } from '@shared/ist';
 import { db } from '../../lib/firebase';
-import { apiFetch } from '../../lib/api';
+import { listStaffUsers } from '../../lib/users';
 
 export default function DownloadLogPage() {
   const [logs, setLogs] = useState<DownloadLogEntry[]>([]);
@@ -22,7 +22,7 @@ export default function DownloadLogPage() {
     try {
       const [logsSnap, usersRes] = await Promise.all([
         getDocs(query(collection(db, 'downloadLogs'), orderBy('downloadedAtMs', 'desc'), limit(200))),
-        apiFetch<{ users: StaffUser[] }>('/api/admin/users'),
+        listStaffUsers(),
       ]);
       setLogs(logsSnap.docs.map((d) => ({ ...(d.data() as DownloadLogEntry), id: d.id })));
       setUsers(usersRes.users);

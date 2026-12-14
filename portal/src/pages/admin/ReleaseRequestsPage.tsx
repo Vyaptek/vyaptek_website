@@ -4,6 +4,7 @@ import { collection, getDocs, orderBy, query, where } from 'firebase/firestore';
 import type { Lead, StaffUser } from '@shared/types';
 import { db } from '../../lib/firebase';
 import { apiFetch } from '../../lib/api';
+import { listStaffUsers } from '../../lib/users';
 
 export default function ReleaseRequestsPage() {
   const [requests, setRequests] = useState<Lead[]>([]);
@@ -25,7 +26,7 @@ export default function ReleaseRequestsPage() {
             orderBy('updatedAt', 'desc'),
           ),
         ),
-        apiFetch<{ users: StaffUser[] }>('/api/admin/users'),
+        listStaffUsers(),
       ]);
       setRequests(reqSnap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })));
       setSalesUsers(usersRes.users.filter((u) => u.active && u.role === 'sales'));

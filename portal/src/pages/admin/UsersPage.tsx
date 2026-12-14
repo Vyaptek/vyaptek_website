@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ROLES, type Role, type StaffUser } from '@shared/types';
 import { isValidPassword } from '@shared/validation';
 import { apiFetch } from '../../lib/api';
+import { listStaffUsers } from '../../lib/users';
 import { useAuth } from '../../auth/AuthContext';
 import ModalDialog from '../../components/ModalDialog';
 import UserFormDialog from '../../components/admin/UserFormDialog';
@@ -24,7 +25,7 @@ export default function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ users: StaffUser[] }>('/api/admin/users');
+      const res = await listStaffUsers();
       setUsers(res.users);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load users');

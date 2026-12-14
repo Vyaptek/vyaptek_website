@@ -19,6 +19,9 @@ vi.mock('../../lib/api', () => ({
     }
   },
 }));
+vi.mock('../../lib/users', () => ({
+  listStaffUsers: () => mockApiFetch('/api/admin/users'),
+}));
 
 describe('UsersPage (AC-2.1, AC-2.4)', () => {
   beforeEach(() => {

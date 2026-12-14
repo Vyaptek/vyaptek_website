@@ -12,21 +12,36 @@ export interface WriteAuditInput {
   nowMs?: number;
 }
 
+/**
+ * Builds an audit log doc (ref + data) so callers can include it in the same
+ * batch/transaction as the change it records: one commit, one round trip.
+ */
+export function auditLogEntry(
+  input: WriteAuditInput,
+  db = adminDb,
+): { ref: FirebaseFirestore.DocumentReference; data: Record<string, unknown> } {
+  const nowMs = input.nowMs ?? Date.now();
+  const ref = db.collection('auditLogs').doc();
+  return {
+    ref,
+    data: {
+      action: input.action,
+      actorId: input.actorId,
+      actorName: input.actorName,
+      ...(input.targetUserId ? { targetUserId: input.targetUserId } : {}),
+      ...(input.targetName ? { targetName: input.targetName } : {}),
+      details: input.details,
+      createdAtMs: nowMs,
+      createdAt: Timestamp.fromMillis(nowMs),
+    },
+  };
+}
+
 export async function writeAuditLog(
   input: WriteAuditInput,
   db = adminDb,
 ): Promise<string> {
-  const nowMs = input.nowMs ?? Date.now();
-  const docRef = db.collection('auditLogs').doc();
-  await docRef.set({
-    action: input.action,
-    actorId: input.actorId,
-    actorName: input.actorName,
-    ...(input.targetUserId ? { targetUserId: input.targetUserId } : {}),
-    ...(input.targetName ? { targetName: input.targetName } : {}),
-    details: input.details,
-    createdAtMs: nowMs,
-    createdAt: Timestamp.fromMillis(nowMs),
-  });
-  return docRef.id;
+  const { ref, data } = auditLogEntry(input, db);
+  await ref.set(data);
+  return ref.id;
 }

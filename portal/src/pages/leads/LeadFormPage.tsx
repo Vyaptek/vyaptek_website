@@ -11,6 +11,7 @@ import {
 import { todayIst } from '@shared/ist';
 import { validateLeadInput } from '@shared/validation';
 import { apiFetch, ApiError, isOfflineError } from '../../lib/api';
+import { listStaffUsers } from '../../lib/users';
 import { useAuth } from '../../auth/AuthContext';
 import { consumePendingDraft, savePendingDraft } from '../../auth/draftRecovery';
 import ModalDialog from '../../components/ModalDialog';
@@ -67,7 +68,7 @@ export default function LeadFormPage() {
 
   useEffect(() => {
     if (user?.role !== 'admin') return;
-    void apiFetch<{ users: StaffUser[] }>('/api/admin/users')
+    void listStaffUsers()
       .then((res) => setSalesUsers(res.users.filter((u) => u.active && u.role === 'sales')))
       .catch(() => {});
   }, [user?.role]);

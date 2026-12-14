@@ -2,7 +2,7 @@ import type { Response } from 'express';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { AgendaItem, Lead, StaffUser } from '../../../shared/types';
 import { adminDb } from '../lib/firebaseAdmin';
-import { writeAuditLog } from '../audit/logger';
+import { auditLogEntry } from '../audit/logger';
 import type { AuthenticatedRequest } from '../middleware/auth';
 
 export interface AdminLeadsDeps {
@@ -34,7 +34,7 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
     const leadRef = db.collection('leads').doc(leadId);
     const agendaSnap = await db.collection('agendaItems').where('leadId', '==', leadId).get();
 
-    const result = await db.runTransaction(async (tx) => {
+    await db.runTransaction(async (tx) => {
       const snap = (await tx.get(leadRef)) as FirebaseFirestore.DocumentSnapshot;
       if (!snap.exists) throw new HttpError(404, 'Lead not found');
 
@@ -78,43 +78,41 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
         createdAt: Timestamp.fromMillis(nowMs),
       });
 
-      return { existing, previousOwnerId, newOwnerId, newOwnerName };
-    });
-
-    // Move future Pending agenda items when assigning to a Sales user (AC-7.3, FR-5).
-    // Leave Done, Cancelled, and past items with the original owner.
-    if (result.newOwnerId && result.newOwnerName) {
-      for (const agDoc of agendaSnap.docs) {
-        const ag = agDoc.data() as AgendaItem;
-        if (ag.state === 'Pending' && ag.startAtUtcMs > nowMs) {
-          await agDoc.ref.update({
-            ownerId: result.newOwnerId,
-            ownerName: result.newOwnerName,
-            updatedAtMs: nowMs,
-            updatedAt: Timestamp.fromMillis(nowMs),
-          });
+      // Move future Pending agenda items when assigning to a Sales user (AC-7.3, FR-5).
+      // Leave Done, Cancelled, and past items with the original owner.
+      if (newOwnerId && newOwnerName) {
+        for (const agDoc of agendaSnap.docs) {
+          const ag = agDoc.data() as AgendaItem;
+          if (ag.state === 'Pending' && ag.startAtUtcMs > nowMs) {
+            tx.update(agDoc.ref, {
+              ownerId: newOwnerId,
+              ownerName: newOwnerName,
+              updatedAtMs: nowMs,
+              updatedAt: Timestamp.fromMillis(nowMs),
+            });
+          }
         }
       }
-    }
 
-    const action = !result.newOwnerId
-      ? 'lead.unassigned'
-      : result.previousOwnerId
-        ? 'lead.reassigned'
-        : 'lead.assigned';
-
-    await writeAuditLog(
-      {
-        action,
-        actorId: actor.uid,
-        actorName: actor.fullName,
-        targetUserId: result.newOwnerId ?? undefined,
-        targetName: result.newOwnerName ?? 'Unassigned',
-        details: `${action === 'lead.unassigned' ? 'Unassigned' : `Assigned "${result.existing.businessName}" to ${result.newOwnerName}`}`,
-        nowMs,
-      },
-      db,
-    );
+      const action = !newOwnerId
+        ? 'lead.unassigned'
+        : previousOwnerId
+          ? 'lead.reassigned'
+          : 'lead.assigned';
+      const audit = auditLogEntry(
+        {
+          action,
+          actorId: actor.uid,
+          actorName: actor.fullName,
+          targetUserId: newOwnerId ?? undefined,
+          targetName: newOwnerName ?? 'Unassigned',
+          details: `${action === 'lead.unassigned' ? 'Unassigned' : `Assigned "${existing.businessName}" to ${newOwnerName}`}`,
+          nowMs,
+        },
+        db,
+      );
+      tx.set(audit.ref, audit.data);
+    });
   };
 
   const assignLeads = async (req: AuthenticatedRequest, res: Response) => {
@@ -153,9 +151,10 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
     const nowMs = now();
 
     try {
-      for (const leadId of leadIds) {
-        await assignSingleLead(leadId, targetUser, actor, nowMs, expectedVersion);
-      }
+      // Each lead is its own transaction; run them concurrently instead of one by one.
+      await Promise.all(
+        leadIds.map((leadId) => assignSingleLead(leadId, targetUser, actor, nowMs, expectedVersion)),
+      );
       res.json({ ok: true, count: leadIds.length });
     } catch (err) {
       if (err instanceof HttpError) {
@@ -186,7 +185,8 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
     const nowMs = now();
 
     if (decision === 'decline') {
-      await leadRef.update({
+      const batch = db.batch();
+      batch.update(leadRef, {
         releaseRequested: false,
         releaseDecision: 'declined',
         releaseDecisionAtMs: nowMs,
@@ -197,7 +197,7 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
         updatedAt: Timestamp.fromMillis(nowMs),
       });
 
-      await leadRef.collection('history').doc().set({
+      batch.set(leadRef.collection('history').doc(), {
         type: 'release_declined',
         message: `Release request declined by ${actor.fullName}${existing.releaseRequestReason ? ` (requested: ${existing.releaseRequestReason})` : ''}`,
         actorId: actor.uid,
@@ -206,7 +206,7 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
         createdAt: Timestamp.fromMillis(nowMs),
       });
 
-      await writeAuditLog(
+      const audit = auditLogEntry(
         {
           action: 'lead.release_declined',
           actorId: actor.uid,
@@ -217,6 +217,8 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
         },
         db,
       );
+      batch.set(audit.ref, audit.data);
+      await batch.commit();
 
       res.json({ ok: true });
       return;
@@ -239,7 +241,8 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       targetUser = { ...data, uid: userSnap.id };
     }
 
-    await leadRef.update({
+    const batch = db.batch();
+    batch.update(leadRef, {
       ownerId: targetUser ? targetUser.uid : null,
       ownerName: targetUser ? targetUser.fullName : null,
       releaseRequested: false,
@@ -258,7 +261,7 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       for (const agDoc of agendaSnap.docs) {
         const ag = agDoc.data() as AgendaItem;
         if (ag.state === 'Pending' && ag.startAtUtcMs > nowMs) {
-          await agDoc.ref.update({
+          batch.update(agDoc.ref, {
             ownerId: targetUser.uid,
             ownerName: targetUser.fullName,
             updatedAtMs: nowMs,
@@ -268,7 +271,7 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       }
     }
 
-    await leadRef.collection('history').doc().set({
+    batch.set(leadRef.collection('history').doc(), {
       type: 'release_approved',
       message: `Release approved by ${actor.fullName}${targetUser ? `; reassigned to ${targetUser.fullName}` : '; moved to Unassigned'}${existing.releaseRequestReason ? ` (reason: ${existing.releaseRequestReason})` : ''}`,
       actorId: actor.uid,
@@ -277,7 +280,7 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       createdAt: Timestamp.fromMillis(nowMs),
     });
 
-    await writeAuditLog(
+    const audit = auditLogEntry(
       {
         action: 'lead.release_approved',
         actorId: actor.uid,
@@ -289,6 +292,8 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       },
       db,
     );
+    batch.set(audit.ref, audit.data);
+    await batch.commit();
 
     res.json({ ok: true });
   };
@@ -311,18 +316,26 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       return;
     }
 
-    const histSnap = await leadRef.collection('history').get();
-    for (const h of histSnap.docs) {
-      await h.ref.delete();
+    const [histSnap, agendaSnap] = await Promise.all([
+      leadRef.collection('history').get(),
+      db.collection('agendaItems').where('leadId', '==', leadId).get(),
+    ]);
+    const childRefs = [...histSnap.docs, ...agendaSnap.docs].map((d) => d.ref);
+
+    // Children first, in batches of up to 450 deletes, committed concurrently.
+    const BATCH_LIMIT = 450;
+    const childCommits: Promise<unknown>[] = [];
+    for (let i = 0; i < childRefs.length; i += BATCH_LIMIT) {
+      const batch = db.batch();
+      for (const ref of childRefs.slice(i, i + BATCH_LIMIT)) batch.delete(ref);
+      childCommits.push(batch.commit());
     }
-    const agendaSnap = await db.collection('agendaItems').where('leadId', '==', leadId).get();
-    for (const a of agendaSnap.docs) {
-      await a.ref.delete();
-    }
-    await leadRef.delete();
+    await Promise.all(childCommits);
 
     const nowMs = now();
-    await writeAuditLog(
+    const finalBatch = db.batch();
+    finalBatch.delete(leadRef);
+    const audit = auditLogEntry(
       {
         action: 'lead.deleted',
         actorId: actor.uid,
@@ -333,6 +346,8 @@ export function createAdminLeadsHandlers(deps: AdminLeadsDeps = {}) {
       },
       db,
     );
+    finalBatch.set(audit.ref, audit.data);
+    await finalBatch.commit();
 
     res.json({ ok: true });
   };

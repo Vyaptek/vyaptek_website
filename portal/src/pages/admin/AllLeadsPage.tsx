@@ -14,6 +14,7 @@ import {
 import { formatIstDate } from '@shared/ist';
 import { db } from '../../lib/firebase';
 import { apiFetch, ApiError } from '../../lib/api';
+import { listStaffUsers } from '../../lib/users';
 import ModalDialog from '../../components/ModalDialog';
 
 export default function AllLeadsPage() {
@@ -48,7 +49,7 @@ export default function AllLeadsPage() {
     try {
       const [leadsSnap, usersRes] = await Promise.all([
         getDocs(query(collection(db, 'leads'), orderBy('leadDate', 'desc'), limit(limitCount))),
-        apiFetch<{ users: StaffUser[] }>('/api/admin/users'),
+        listStaffUsers(),
       ]);
       setLeads(leadsSnap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })));
       setSalesUsers(usersRes.users.filter((u) => u.active && u.role === 'sales'));

@@ -1,8 +1,48 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { TeamMemberSummary } from '@shared/types';
-import { formatIstDate, todayIst } from '@shared/ist';
-import { apiFetch } from '../../lib/api';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import type { AgendaItem, StaffUser, TeamMemberSummary } from '@shared/types';
+import { formatIstDate, isAgendaOverdue, todayIst } from '@shared/ist';
+import { db } from '../../lib/firebase';
+
+/** Same computation as GET /api/admin/team-summary, read directly from Firestore (admin-only by rules). */
+async function loadTeamSummary(date: string): Promise<TeamMemberSummary[]> {
+  const [usersSnap, agendaSnap] = await Promise.all([
+    getDocs(query(collection(db, 'users'), where('active', '==', true))),
+    getDocs(query(collection(db, 'agendaItems'), where('date', '==', date))),
+  ]);
+
+  const staff = usersSnap.docs
+    .map((d) => ({ ...(d.data() as StaffUser), uid: d.id }))
+    .filter((u) => u.role === 'sales' || u.role === 'support')
+    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+
+  const nowDate = new Date();
+  const byOwner = new Map<string, { done: number; pending: number; overdue: number }>();
+  for (const d of agendaSnap.docs) {
+    const item = d.data() as AgendaItem;
+    const counts = byOwner.get(item.ownerId) ?? { done: 0, pending: 0, overdue: 0 };
+    if (item.state === 'Done') counts.done += 1;
+    else if (item.state === 'Pending') {
+      if (isAgendaOverdue(item, nowDate)) counts.overdue += 1;
+      else counts.pending += 1;
+    }
+    byOwner.set(item.ownerId, counts);
+  }
+
+  return staff.map((u) => {
+    const c = byOwner.get(u.uid) ?? { done: 0, pending: 0, overdue: 0 };
+    return {
+      uid: u.uid,
+      fullName: u.fullName,
+      username: u.username,
+      role: u.role as 'sales' | 'support',
+      doneCount: c.done,
+      pendingCount: c.pending,
+      overdueCount: c.overdue,
+    };
+  });
+}
 
 export default function TeamPage() {
   const [date, setDate] = useState(() => todayIst());
@@ -14,10 +54,7 @@ export default function TeamPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ date: string; summary: TeamMemberSummary[] }>(
-        `/api/admin/team-summary?date=${encodeURIComponent(date)}`,
-      );
-      setSummary(res.summary);
+      setSummary(await loadTeamSummary(date));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load team overview');
     } finally {

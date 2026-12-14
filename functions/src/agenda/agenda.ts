@@ -222,27 +222,27 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
       updatedAtMs: nowMs,
     };
 
-    await itemRef.update({
+    const batch = db.batch();
+    batch.update(itemRef, {
       ...updates,
       startAtUtc: Timestamp.fromMillis(startAtUtcMs),
       updatedAt: Timestamp.fromMillis(nowMs),
     });
 
     if (existing.kind === 'sales' && existing.leadId && rescheduled) {
-      await db
-        .collection('leads')
-        .doc(existing.leadId)
-        .collection('history')
-        .doc()
-        .set({
+      batch.set(
+        db.collection('leads').doc(existing.leadId).collection('history').doc(),
+        {
           type: 'agenda_rescheduled',
           message: `${existing.type} rescheduled to ${formatIstDate(nextDate)} ${formatIstTime(nextTime)} by ${actor.fullName}`,
           actorId: actor.uid,
           actorName: actor.fullName,
           createdAtMs: nowMs,
           createdAt: Timestamp.fromMillis(nowMs),
-        });
+        },
+      );
     }
+    await batch.commit();
 
     res.json({ item: { ...existing, ...updates, id: itemId } });
   };
@@ -270,7 +270,8 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
     }
 
     const nowMs = now();
-    await itemRef.update({
+    const batch = db.batch();
+    batch.update(itemRef, {
       state: 'Done',
       outcome,
       completedAtMs: nowMs,
@@ -282,20 +283,16 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
     });
 
     if (existing.kind === 'sales' && existing.leadId) {
-      await db
-        .collection('leads')
-        .doc(existing.leadId)
-        .collection('history')
-        .doc()
-        .set({
-          type: 'agenda_outcome',
-          message: `${existing.type} marked Done (${formatIstDate(existing.date)}): ${outcome}`,
-          actorId: actor.uid,
-          actorName: actor.fullName,
-          createdAtMs: nowMs,
-          createdAt: Timestamp.fromMillis(nowMs),
-        });
+      batch.set(db.collection('leads').doc(existing.leadId).collection('history').doc(), {
+        type: 'agenda_outcome',
+        message: `${existing.type} marked Done (${formatIstDate(existing.date)}): ${outcome}`,
+        actorId: actor.uid,
+        actorName: actor.fullName,
+        createdAtMs: nowMs,
+        createdAt: Timestamp.fromMillis(nowMs),
+      });
     }
+    await batch.commit();
 
     res.json({
       item: {
@@ -326,7 +323,8 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
     }
 
     const nowMs = now();
-    await itemRef.update({
+    const batch = db.batch();
+    batch.update(itemRef, {
       state: 'Cancelled',
       updatedBy: actor.uid,
       updatedByName: actor.fullName,
@@ -336,20 +334,16 @@ export function createAgendaHandlers(deps: AgendaDeps = {}) {
     });
 
     if (existing.kind === 'sales' && existing.leadId) {
-      await db
-        .collection('leads')
-        .doc(existing.leadId)
-        .collection('history')
-        .doc()
-        .set({
-          type: 'agenda_cancelled',
-          message: `${existing.type} (${formatIstDate(existing.date)} ${formatIstTime(existing.startTime)}) cancelled by ${actor.fullName}`,
-          actorId: actor.uid,
-          actorName: actor.fullName,
-          createdAtMs: nowMs,
-          createdAt: Timestamp.fromMillis(nowMs),
-        });
+      batch.set(db.collection('leads').doc(existing.leadId).collection('history').doc(), {
+        type: 'agenda_cancelled',
+        message: `${existing.type} (${formatIstDate(existing.date)} ${formatIstTime(existing.startTime)}) cancelled by ${actor.fullName}`,
+        actorId: actor.uid,
+        actorName: actor.fullName,
+        createdAtMs: nowMs,
+        createdAt: Timestamp.fromMillis(nowMs),
+      });
     }
+    await batch.commit();
 
     res.json({
       item: {

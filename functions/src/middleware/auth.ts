@@ -21,7 +21,10 @@ export function createRequireAuth(
   deps: AuthMiddlewareDeps = {},
 ) {
   const verifyToken =
-    deps.verifyToken ?? ((token: string) => adminAuth.verifyIdToken(token, true));
+    deps.verifyToken ??
+    // No checkRevoked: sessionVersion vs the users doc (below) already enforces logout,
+    // deactivation and password reset, and skips an extra Auth round trip per request.
+    ((token: string) => adminAuth.verifyIdToken(token));
   const db = deps.db ?? adminDb;
   const now = deps.now ?? (() => Date.now());
 
@@ -87,10 +90,14 @@ export function createRequireAuth(
     }
 
     if (currentMs - data.lastActivityAtMs >= ACTIVITY_TOUCH_INTERVAL_MS) {
-      await snap.ref.update({
-        lastActivityAtMs: currentMs,
-        lastActivityAt: Timestamp.fromMillis(currentMs),
-      });
+      // Not awaited: the request doesn't need this write to finish. It still runs while the
+      // handler does its own Firestore work, so it completes before the response goes out.
+      void snap.ref
+        .update({
+          lastActivityAtMs: currentMs,
+          lastActivityAt: Timestamp.fromMillis(currentMs),
+        })
+        .catch((err: unknown) => console.error('Failed to record session activity', err));
       data.lastActivityAtMs = currentMs;
     }
 

@@ -125,13 +125,13 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
       updatedAtMs: nowMs,
     };
 
-    await leadRef.set({
+    const batch = db.batch();
+    batch.set(leadRef, {
       ...lead,
       createdAt: Timestamp.fromMillis(nowMs),
       updatedAt: Timestamp.fromMillis(nowMs),
     });
-
-    await leadRef.collection('history').doc().set({
+    batch.set(leadRef.collection('history').doc(), {
       type: 'created',
       message: `Lead created by ${actor.fullName}${ownerName ? ` (owner: ${ownerName})` : ' (Unassigned)'}`,
       actorId: actor.uid,
@@ -139,6 +139,7 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
       createdAtMs: nowMs,
       createdAt: Timestamp.fromMillis(nowMs),
     });
+    await batch.commit();
 
     res.status(201).json({ lead });
   };
@@ -150,7 +151,10 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
     const nowDate = new Date(nowMs);
 
     const leadRef = db.collection('leads').doc(leadId);
-    const snap = await leadRef.get();
+    const [snap, agendaSnap] = await Promise.all([
+      leadRef.get(),
+      db.collection('agendaItems').where('leadId', '==', leadId).get(),
+    ]);
     if (!snap.exists) {
       res.status(404).json({ error: 'Lead not found' });
       return;
@@ -270,23 +274,22 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
           createdAt: Timestamp.fromMillis(nowMs),
         });
       }
-    });
 
-    // Keep linked agenda items in sync for status badges (Error Scenario: lead marked Won/Lost) and details
-    if (
-      existing.status !== nextStatus ||
-      existing.businessName !== mergedInput.businessName ||
-      existing.mobile !== mergedInput.mobile
-    ) {
-      const agendaSnap = await db.collection('agendaItems').where('leadId', '==', leadId).get();
-      for (const ag of agendaSnap.docs) {
-        await ag.ref.update({
-          leadStatus: nextStatus,
-          leadBusinessName: mergedInput.businessName,
-          leadContactMobile: mergedInput.mobile,
-        });
+      // Keep linked agenda items in sync for status badges (Error Scenario: lead marked Won/Lost) and details
+      if (
+        existing.status !== nextStatus ||
+        existing.businessName !== mergedInput.businessName ||
+        existing.mobile !== mergedInput.mobile
+      ) {
+        for (const ag of agendaSnap.docs) {
+          tx.update(ag.ref, {
+            leadStatus: nextStatus,
+            leadBusinessName: mergedInput.businessName,
+            leadContactMobile: mergedInput.mobile,
+          });
+        }
       }
-    }
+    });
 
     res.json({ lead: { ...existing, ...updatedFields, id: leadId } });
   };
@@ -323,8 +326,10 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
       createdAtMs: nowMs,
       createdAt: Timestamp.fromMillis(nowMs),
     };
-    await noteRef.set(entry);
-    await leadRef.update({ updatedAtMs: nowMs, updatedAt: Timestamp.fromMillis(nowMs) });
+    const batch = db.batch();
+    batch.set(noteRef, entry);
+    batch.update(leadRef, { updatedAtMs: nowMs, updatedAt: Timestamp.fromMillis(nowMs) });
+    await batch.commit();
 
     res.status(201).json({ entry });
   };
@@ -355,7 +360,8 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
     }
 
     const nowMs = now();
-    await leadRef.update({
+    const batch = db.batch();
+    batch.update(leadRef, {
       releaseRequested: true,
       releaseRequestReason: reason,
       releaseRequestedAtMs: nowMs,
@@ -363,8 +369,7 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
       updatedAtMs: nowMs,
       updatedAt: Timestamp.fromMillis(nowMs),
     });
-
-    await leadRef.collection('history').doc().set({
+    batch.set(leadRef.collection('history').doc(), {
       type: 'release_requested',
       message: `Release requested by ${actor.fullName}: ${reason}`,
       actorId: actor.uid,
@@ -372,6 +377,7 @@ export function createLeadsHandlers(deps: LeadsDeps = {}) {
       createdAtMs: nowMs,
       createdAt: Timestamp.fromMillis(nowMs),
     });
+    await batch.commit();
 
     res.json({
       lead: {

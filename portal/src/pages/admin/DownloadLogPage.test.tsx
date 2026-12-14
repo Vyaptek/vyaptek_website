@@ -18,8 +18,8 @@ vi.mock('../../lib/firebase', () => ({
 }));
 
 const mockApiFetch = vi.fn();
-vi.mock('../../lib/api', () => ({
-  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+vi.mock('../../lib/users', () => ({
+  listStaffUsers: (...args: unknown[]) => mockApiFetch(...args),
 }));
 
 describe('DownloadLogPage (AC-4.2)', () => {

@@ -131,7 +131,7 @@ export async function defaultSendEnquiryEmail(
 export async function defaultEnqueueRetry(
   payload: WebsiteEnquiryInput & { enqueuedAtMs: number },
 ): Promise<void> {
-  const queue = getFunctions().taskQueue('locations/asia-south1/functions/retryEnquiryTask');
+  const queue = getFunctions().taskQueue('locations/us-central1/functions/retryEnquiryTask');
   await queue.enqueue(payload, { scheduleDelaySeconds: 60 });
 }
 
