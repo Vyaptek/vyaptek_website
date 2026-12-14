@@ -6,6 +6,7 @@ import { db } from '../../lib/firebase';
 import { apiFetch } from '../../lib/api';
 import { listStaffUsers } from '../../lib/users';
 import ModalDialog from '../../components/ModalDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
@@ -21,22 +22,34 @@ export default function AuditLogPage() {
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [purgeDate, setPurgeDate] = useState('');
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const [logsSnap, usersRes] = await Promise.all([
-        getDocs(query(collection(db, 'auditLogs'), orderBy('createdAtMs', 'desc'), limit(300))),
-        listStaffUsers(),
-      ]);
-      setLogs(logsSnap.docs.map((d) => ({ ...(d.data() as AuditLogEntry), id: d.id })));
-      setUsers(usersRes.users);
+      await cachedLoad(
+        'admin:audit-log',
+        async () => {
+          const [logsSnap, usersRes] = await Promise.all([
+            getDocs(query(collection(db, 'auditLogs'), orderBy('createdAtMs', 'desc'), limit(300))),
+            listStaffUsers(),
+          ]);
+          return {
+            logs: logsSnap.docs.map((d) => ({ ...(d.data() as AuditLogEntry), id: d.id })),
+            users: usersRes.users,
+          };
+        },
+        (v) => {
+          setLogs(v.logs);
+          setUsers(v.users);
+        },
+        setLoading,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load audit log');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cachedLoad]);
 
   useEffect(() => {
     void load();

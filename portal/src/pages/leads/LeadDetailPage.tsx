@@ -17,6 +17,7 @@ import { useAuth } from '../../auth/AuthContext';
 import ModalDialog from '../../components/ModalDialog';
 import AccessRefusedPage from '../AccessRefusedPage';
 import AgendaFormDialog from '../../components/agenda/AgendaFormDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function LeadDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -39,23 +40,33 @@ export default function LeadDetailPage() {
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleType, setScheduleType] = useState<AgendaItemType | undefined>(undefined);
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
     setError(null);
     setDenied(false);
     try {
-      const leadSnap = await getDoc(doc(db, 'leads', id));
-      if (!leadSnap.exists()) {
-        setDenied(true);
-        return;
-      }
-      const histSnap = await getDocs(
-        query(collection(db, 'leads', id, 'history'), orderBy('createdAtMs', 'desc')),
-      );
-      setLead({ ...(leadSnap.data() as Lead), id: leadSnap.id });
-      setHistory(
-        histSnap.docs.map((d) => ({ ...(d.data() as LeadHistoryEntry), id: d.id })),
+      await cachedLoad(
+        `lead:${id}`,
+        async () => {
+          const [leadSnap, histSnap] = await Promise.all([
+            getDoc(doc(db, 'leads', id)),
+            getDocs(query(collection(db, 'leads', id, 'history'), orderBy('createdAtMs', 'desc'))),
+          ]);
+          return {
+            lead: leadSnap.exists() ? { ...(leadSnap.data() as Lead), id: leadSnap.id } : null,
+            history: histSnap.docs.map((d) => ({ ...(d.data() as LeadHistoryEntry), id: d.id })),
+          };
+        },
+        (v) => {
+          if (!v.lead) {
+            setDenied(true);
+            return;
+          }
+          setLead(v.lead);
+          setHistory(v.history);
+        },
+        setLoading,
       );
     } catch (err) {
       if (isOfflineError(err)) {
@@ -68,7 +79,7 @@ export default function LeadDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, cachedLoad]);
 
   useEffect(() => {
     void load();

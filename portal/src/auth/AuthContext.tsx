@@ -18,6 +18,7 @@ import type { Role, StaffUser } from '@shared/types';
 import { auth, db } from '../lib/firebase';
 import { apiFetch, setSessionExpiredHandler } from '../lib/api';
 import { clearPendingDraft, peekPendingDraft } from './draftRecovery';
+import { clearQueryCache } from '../lib/queryCache';
 
 export interface AuthContextValue {
   user: StaffUser | null;
@@ -37,7 +38,18 @@ export function homePathForRole(role: Role): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<StaffUser | null>(null);
+  const [user, setUserState] = useState<StaffUser | null>(null);
+  const currentUidRef = useRef<string | null>(null);
+  // Cached page data belongs to one signed-in user: drop it whenever that user changes
+  // (sign-in, sign-out, session expiry), before any page of the next session renders.
+  const setUser = useCallback((next: StaffUser | null) => {
+    const nextUid = next?.uid ?? null;
+    if (nextUid !== currentUidRef.current) {
+      clearQueryCache();
+      currentUidRef.current = nextUid;
+    }
+    setUserState(next);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const lastHeartbeatRef = useRef<number>(0);

@@ -13,6 +13,7 @@ import { formatIstDate } from '@shared/ist';
 import { db } from '../../lib/firebase';
 import { useAuth } from '../../auth/AuthContext';
 import { isOfflineError } from '../../lib/api';
+import { useCachedLoad } from '../../lib/queryCache';
 
 const PAGE_SIZE = 50;
 
@@ -29,19 +30,26 @@ export default function MyLeadsPage() {
   const [search, setSearch] = useState('');
   const [limitCount, setLimitCount] = useState(PAGE_SIZE);
 
+  const cachedLoad = useCachedLoad();
   const loadLeads = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
     setError(null);
     try {
-      const q = query(
-        collection(db, 'leads'),
-        where('ownerId', '==', user.uid),
-        orderBy('leadDate', 'desc'),
-        limit(limitCount),
+      await cachedLoad(
+        `myleads:${user.uid}:${limitCount}`,
+        async () => {
+          const q = query(
+            collection(db, 'leads'),
+            where('ownerId', '==', user.uid),
+            orderBy('leadDate', 'desc'),
+            limit(limitCount),
+          );
+          const snap = await getDocs(q);
+          return snap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id }));
+        },
+        setLeads,
+        setLoading,
       );
-      const snap = await getDocs(q);
-      setLeads(snap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })));
     } catch (err) {
       if (isOfflineError(err)) {
         setError('No connection. Could not load leads.');
@@ -53,7 +61,7 @@ export default function MyLeadsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, limitCount, handleSessionExpired]);
+  }, [user, limitCount, handleSessionExpired, cachedLoad]);
 
   useEffect(() => {
     void loadLeads();

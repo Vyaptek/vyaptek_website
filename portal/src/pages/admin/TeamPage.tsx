@@ -4,6 +4,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import type { AgendaItem, StaffUser, TeamMemberSummary } from '@shared/types';
 import { formatIstDate, isAgendaOverdue, todayIst } from '@shared/ist';
 import { db } from '../../lib/firebase';
+import { useCachedLoad } from '../../lib/queryCache';
 
 /** Same computation as GET /api/admin/team-summary, read directly from Firestore (admin-only by rules). */
 async function loadTeamSummary(date: string): Promise<TeamMemberSummary[]> {
@@ -50,17 +51,17 @@ export default function TeamPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      setSummary(await loadTeamSummary(date));
+      await cachedLoad(`admin:team:${date}`, () => loadTeamSummary(date), setSummary, setLoading);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load team overview');
     } finally {
       setLoading(false);
     }
-  }, [date]);
+  }, [date, cachedLoad]);
 
   useEffect(() => {
     void load();

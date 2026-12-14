@@ -15,6 +15,7 @@ import { formatIstDate } from '@shared/ist';
 import { db } from '../../lib/firebase';
 import { apiFetch, ApiError } from '../../lib/api';
 import { listStaffUsers } from '../../lib/users';
+import { useCachedLoad } from '../../lib/queryCache';
 import ModalDialog from '../../components/ModalDialog';
 
 export default function AllLeadsPage() {
@@ -43,22 +44,34 @@ export default function AllLeadsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null);
   const [confirmName, setConfirmName] = useState('');
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const [leadsSnap, usersRes] = await Promise.all([
-        getDocs(query(collection(db, 'leads'), orderBy('leadDate', 'desc'), limit(limitCount))),
-        listStaffUsers(),
-      ]);
-      setLeads(leadsSnap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })));
-      setSalesUsers(usersRes.users.filter((u) => u.active && u.role === 'sales'));
+      await cachedLoad(
+        `admin:leads:${limitCount}`,
+        async () => {
+          const [leadsSnap, usersRes] = await Promise.all([
+            getDocs(query(collection(db, 'leads'), orderBy('leadDate', 'desc'), limit(limitCount))),
+            listStaffUsers(),
+          ]);
+          return {
+            leads: leadsSnap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })),
+            salesUsers: usersRes.users.filter((u) => u.active && u.role === 'sales'),
+          };
+        },
+        (v) => {
+          setLeads(v.leads);
+          setSalesUsers(v.salesUsers);
+        },
+        setLoading,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load leads');
     } finally {
       setLoading(false);
     }
-  }, [limitCount]);
+  }, [limitCount, cachedLoad]);
 
   useEffect(() => {
     void load();

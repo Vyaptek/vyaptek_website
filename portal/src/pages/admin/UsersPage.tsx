@@ -6,6 +6,7 @@ import { listStaffUsers } from '../../lib/users';
 import { useAuth } from '../../auth/AuthContext';
 import ModalDialog from '../../components/ModalDialog';
 import UserFormDialog from '../../components/admin/UserFormDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
@@ -21,18 +22,17 @@ export default function UsersPage() {
 
   const [deactivateTarget, setDeactivateTarget] = useState<StaffUser | null>(null);
 
+  const cachedLoad = useCachedLoad();
   const loadUsers = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await listStaffUsers();
-      setUsers(res.users);
+      await cachedLoad('admin:users', listStaffUsers, (res) => setUsers(res.users), setLoading);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load users');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cachedLoad]);
 
   useEffect(() => {
     void loadUsers();

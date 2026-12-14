@@ -8,6 +8,7 @@ import { apiFetch } from '../../lib/api';
 import AgendaList from '../../components/agenda/AgendaList';
 import AgendaFormDialog from '../../components/agenda/AgendaFormDialog';
 import DoneOutcomeDialog from '../../components/agenda/DoneOutcomeDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function PersonAgendaPage() {
   const { uid } = useParams<{ uid: string }>();
@@ -24,32 +25,42 @@ export default function PersonAgendaPage() {
   const [editItem, setEditItem] = useState<AgendaItem | null>(null);
   const [doneItem, setDoneItem] = useState<AgendaItem | null>(null);
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
     if (!uid) return;
-    setLoading(true);
     setError(null);
     try {
-      const [userSnap, daySnap] = await Promise.all([
-        getDoc(doc(db, 'users', uid)),
-        getDocs(
-          query(
-            collection(db, 'agendaItems'),
-            where('ownerId', '==', uid),
-            where('date', '==', selectedDate),
-            orderBy('startTime', 'asc'),
-          ),
-        ),
-      ]);
-      if (userSnap.exists()) {
-        setPerson({ ...(userSnap.data() as StaffUser), uid: userSnap.id });
-      }
-      setItems(daySnap.docs.map((d) => ({ ...(d.data() as AgendaItem), id: d.id })));
+      await cachedLoad(
+        `person-agenda:${uid}:${selectedDate}`,
+        async () => {
+          const [userSnap, daySnap] = await Promise.all([
+            getDoc(doc(db, 'users', uid)),
+            getDocs(
+              query(
+                collection(db, 'agendaItems'),
+                where('ownerId', '==', uid),
+                where('date', '==', selectedDate),
+                orderBy('startTime', 'asc'),
+              ),
+            ),
+          ]);
+          return {
+            person: userSnap.exists() ? { ...(userSnap.data() as StaffUser), uid: userSnap.id } : null,
+            items: daySnap.docs.map((d) => ({ ...(d.data() as AgendaItem), id: d.id })),
+          };
+        },
+        (v) => {
+          if (v.person) setPerson(v.person);
+          setItems(v.items);
+        },
+        setLoading,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load agenda');
     } finally {
       setLoading(false);
     }
-  }, [uid, selectedDate]);
+  }, [uid, selectedDate, cachedLoad]);
 
   useEffect(() => {
     void load();

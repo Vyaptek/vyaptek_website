@@ -5,6 +5,7 @@ import type { Lead, StaffUser } from '@shared/types';
 import { db } from '../../lib/firebase';
 import { apiFetch } from '../../lib/api';
 import { listStaffUsers } from '../../lib/users';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function ReleaseRequestsPage() {
   const [requests, setRequests] = useState<Lead[]>([]);
@@ -14,28 +15,40 @@ export default function ReleaseRequestsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const [reqSnap, usersRes] = await Promise.all([
-        getDocs(
-          query(
-            collection(db, 'leads'),
-            where('releaseRequested', '==', true),
-            orderBy('updatedAt', 'desc'),
-          ),
-        ),
-        listStaffUsers(),
-      ]);
-      setRequests(reqSnap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })));
-      setSalesUsers(usersRes.users.filter((u) => u.active && u.role === 'sales'));
+      await cachedLoad(
+        'admin:release-requests',
+        async () => {
+          const [reqSnap, usersRes] = await Promise.all([
+            getDocs(
+              query(
+                collection(db, 'leads'),
+                where('releaseRequested', '==', true),
+                orderBy('updatedAt', 'desc'),
+              ),
+            ),
+            listStaffUsers(),
+          ]);
+          return {
+            requests: reqSnap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id })),
+            salesUsers: usersRes.users.filter((u) => u.active && u.role === 'sales'),
+          };
+        },
+        (v) => {
+          setRequests(v.requests);
+          setSalesUsers(v.salesUsers);
+        },
+        setLoading,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load release requests');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cachedLoad]);
 
   useEffect(() => {
     void load();

@@ -14,6 +14,7 @@ import { validateAgendaInput } from '@shared/validation';
 import { db } from '../../lib/firebase';
 import { apiFetch, isOfflineError } from '../../lib/api';
 import ModalDialog from '../ModalDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 interface AgendaFormDialogProps {
   open: boolean;
@@ -87,16 +88,20 @@ export default function AgendaFormDialog({
     }
   }, [open, existingItem, defaultDate, defaultType, fixedLead?.id, types]);
 
+  const cachedLoad = useCachedLoad();
   useEffect(() => {
     if (!open || kind !== 'sales' || fixedLead || isEdit || !ownerId) return;
-    void getDocs(query(collection(db, 'leads'), where('ownerId', '==', ownerId)))
-      .then((snap) => {
+    void cachedLoad(
+      `owned-leads:${ownerId}`,
+      async () => {
+        const snap = await getDocs(query(collection(db, 'leads'), where('ownerId', '==', ownerId)));
         const list = snap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id }));
         list.sort((a, b) => a.businessName.localeCompare(b.businessName));
-        setOwnedLeads(list);
-      })
-      .catch(() => {});
-  }, [open, kind, fixedLead, isEdit, ownerId]);
+        return list;
+      },
+      setOwnedLeads,
+    ).catch(() => {});
+  }, [open, kind, fixedLead, isEdit, ownerId, cachedLoad]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

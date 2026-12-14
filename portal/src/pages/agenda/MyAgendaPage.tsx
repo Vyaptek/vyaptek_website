@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import AgendaList from '../../components/agenda/AgendaList';
 import AgendaFormDialog from '../../components/agenda/AgendaFormDialog';
 import DoneOutcomeDialog from '../../components/agenda/DoneOutcomeDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function MyAgendaPage() {
   const { user, handleSessionExpired } = useAuth();
@@ -24,38 +25,51 @@ export default function MyAgendaPage() {
   const today = todayIst();
   const kind: 'sales' | 'support' = user?.role === 'support' ? 'support' : 'sales';
 
+  const cachedLoad = useCachedLoad();
   const loadAgenda = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
     setError(null);
     try {
-      const daySnap = await getDocs(
-        query(
-          collection(db, 'agendaItems'),
-          where('ownerId', '==', user.uid),
-          where('date', '==', selectedDate),
-          orderBy('startTime', 'asc'),
-        ),
+      const isToday = selectedDate === todayIst();
+      await cachedLoad(
+        `agenda:${user.uid}:${selectedDate}:${isToday ? 'today' : 'day'}`,
+        async () => {
+          // Day items and (for today) earlier overdue items, fetched in parallel.
+          const [daySnap, overdueSnap] = await Promise.all([
+            getDocs(
+              query(
+                collection(db, 'agendaItems'),
+                where('ownerId', '==', user.uid),
+                where('date', '==', selectedDate),
+                orderBy('startTime', 'asc'),
+              ),
+            ),
+            isToday
+              ? getDocs(
+                  query(
+                    collection(db, 'agendaItems'),
+                    where('ownerId', '==', user.uid),
+                    where('state', '==', 'Pending'),
+                    where('date', '<', selectedDate),
+                    orderBy('date', 'asc'),
+                    orderBy('startTime', 'asc'),
+                  ),
+                )
+              : null,
+          ]);
+          return {
+            items: daySnap.docs.map((d) => ({ ...(d.data() as AgendaItem), id: d.id })),
+            overdue: overdueSnap
+              ? overdueSnap.docs.map((d) => ({ ...(d.data() as AgendaItem), id: d.id }))
+              : [],
+          };
+        },
+        (v) => {
+          setItems(v.items);
+          setEarlierOverdue(v.overdue);
+        },
+        setLoading,
       );
-      setItems(daySnap.docs.map((d) => ({ ...(d.data() as AgendaItem), id: d.id })));
-
-      if (selectedDate === todayIst()) {
-        const overdueSnap = await getDocs(
-          query(
-            collection(db, 'agendaItems'),
-            where('ownerId', '==', user.uid),
-            where('state', '==', 'Pending'),
-            where('date', '<', todayIst()),
-            orderBy('date', 'asc'),
-            orderBy('startTime', 'asc'),
-          ),
-        );
-        setEarlierOverdue(
-          overdueSnap.docs.map((d) => ({ ...(d.data() as AgendaItem), id: d.id })),
-        );
-      } else {
-        setEarlierOverdue([]);
-      }
     } catch (err) {
       if (isOfflineError(err)) {
         setError('No connection. Could not load agenda.');
@@ -67,7 +81,7 @@ export default function MyAgendaPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, selectedDate, handleSessionExpired]);
+  }, [user, selectedDate, handleSessionExpired, cachedLoad]);
 
   useEffect(() => {
     void loadAgenda();

@@ -15,6 +15,7 @@ import { listStaffUsers } from '../../lib/users';
 import { useAuth } from '../../auth/AuthContext';
 import { consumePendingDraft, savePendingDraft } from '../../auth/draftRecovery';
 import ModalDialog from '../../components/ModalDialog';
+import { useCachedLoad } from '../../lib/queryCache';
 
 const FORM_ID = 'lead-form';
 
@@ -66,12 +67,13 @@ export default function LeadFormPage() {
     }
   }, [user]);
 
+  const cachedLoad = useCachedLoad();
   useEffect(() => {
     if (user?.role !== 'admin') return;
-    void listStaffUsers()
-      .then((res) => setSalesUsers(res.users.filter((u) => u.active && u.role === 'sales')))
-      .catch(() => {});
-  }, [user?.role]);
+    void cachedLoad('admin:users', listStaffUsers, (res) =>
+      setSalesUsers(res.users.filter((u) => u.active && u.role === 'sales')),
+    ).catch(() => {});
+  }, [user?.role, cachedLoad]);
 
   const setField = <K extends keyof LeadFormState>(key: K, value: LeadFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));

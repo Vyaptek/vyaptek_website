@@ -10,6 +10,7 @@ import type {
 import { formatIstDate } from '@shared/ist';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../lib/api';
+import { useCachedLoad } from '../lib/queryCache';
 
 export function getDownloadBaseUrl(): string {
   if (import.meta.env.VITE_DOWNLOAD_BASE_URL) {
@@ -59,21 +60,32 @@ export default function DownloadsPage({ onDownloadTrigger = triggerBrowserDownlo
 
   const queryStatus = searchParams.get('status');
 
+  const cachedLoad = useCachedLoad();
   const loadCatalog = useCallback(async (forceRefresh = false) => {
-    setLoading(true);
     setError(null);
     try {
-      const path = forceRefresh ? '/api/downloads/catalog?refresh=1' : '/api/downloads/catalog';
-      const data = await apiFetch<CatalogResponseDto>(path, {
-        offlineMessage: 'No connection. Could not load downloads.',
-      });
-      setCatalog(data);
+      const fetchCatalog = (path: string) =>
+        apiFetch<CatalogResponseDto>(path, {
+          offlineMessage: 'No connection. Could not load downloads.',
+        });
+      if (forceRefresh) {
+        // Explicit refresh always waits for the server.
+        setLoading(true);
+        setCatalog(await fetchCatalog('/api/downloads/catalog?refresh=1'));
+      } else {
+        await cachedLoad(
+          'downloads:catalog',
+          () => fetchCatalog('/api/downloads/catalog'),
+          setCatalog,
+          setLoading,
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load downloads');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cachedLoad]);
 
   useEffect(() => {
     void loadCatalog();

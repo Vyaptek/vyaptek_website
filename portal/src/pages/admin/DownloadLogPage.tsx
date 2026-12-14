@@ -4,6 +4,7 @@ import { INSTALLER_PRODUCTS, type DownloadLogEntry, type InstallerProduct, type 
 import { addDaysIst, formatIstDateTime, istStartOfDayUtcMs } from '@shared/ist';
 import { db } from '../../lib/firebase';
 import { listStaffUsers } from '../../lib/users';
+import { useCachedLoad } from '../../lib/queryCache';
 
 export default function DownloadLogPage() {
   const [logs, setLogs] = useState<DownloadLogEntry[]>([]);
@@ -16,22 +17,34 @@ export default function DownloadLogPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
+  const cachedLoad = useCachedLoad();
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const [logsSnap, usersRes] = await Promise.all([
-        getDocs(query(collection(db, 'downloadLogs'), orderBy('downloadedAtMs', 'desc'), limit(200))),
-        listStaffUsers(),
-      ]);
-      setLogs(logsSnap.docs.map((d) => ({ ...(d.data() as DownloadLogEntry), id: d.id })));
-      setUsers(usersRes.users);
+      await cachedLoad(
+        'admin:download-log',
+        async () => {
+          const [logsSnap, usersRes] = await Promise.all([
+            getDocs(query(collection(db, 'downloadLogs'), orderBy('downloadedAtMs', 'desc'), limit(200))),
+            listStaffUsers(),
+          ]);
+          return {
+            logs: logsSnap.docs.map((d) => ({ ...(d.data() as DownloadLogEntry), id: d.id })),
+            users: usersRes.users,
+          };
+        },
+        (v) => {
+          setLogs(v.logs);
+          setUsers(v.users);
+        },
+        setLoading,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load download log');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cachedLoad]);
 
   useEffect(() => {
     void load();
