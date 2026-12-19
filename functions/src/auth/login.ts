@@ -8,7 +8,7 @@ import {
   verifyFirebasePassword,
   type PasswordVerifier,
 } from '../lib/firebaseAdmin';
-import { writeAuditLog } from '../audit/logger';
+import { auditLogEntry, writeAuditLog } from '../audit/logger';
 
 export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
@@ -147,26 +147,7 @@ export function createLoginHandler(deps: LoginDeps = {}) {
       mustChangePassword: Boolean(user.mustChangePassword),
     };
 
-    await userRef.update({
-      failedLoginAttempts: 0,
-      lockedUntilMs: null,
-      sessionVersion: nextSessionVersion,
-      lastActivityAtMs: nowMs,
-      lastActivityAt: Timestamp.fromMillis(nowMs),
-      updatedAtMs: nowMs,
-    });
-
-    await setCustomClaims(uid, claims);
-    let customToken: string | undefined;
-    if (!process.env.K_SERVICE) {
-      try {
-        customToken = await createCustomToken(uid, claims);
-      } catch {
-        customToken = undefined;
-      }
-    }
-
-    await writeAuditLog(
+    const audit = auditLogEntry(
       {
         action: 'auth.login',
         actorId: uid,
@@ -176,6 +157,46 @@ export function createLoginHandler(deps: LoginDeps = {}) {
       },
       db,
     );
+    const batch = db.batch();
+    batch.update(userRef, {
+      failedLoginAttempts: 0,
+      lockedUntilMs: null,
+      sessionVersion: nextSessionVersion,
+      lastActivityAtMs: nowMs,
+      lastActivityAt: Timestamp.fromMillis(nowMs),
+      updatedAtMs: nowMs,
+    });
+    batch.set(audit.ref, audit.data);
+
+    // Independent writes, so run them together to keep sign-in quick. Both finish before we reply.
+    const [saved, claimsSet] = await Promise.allSettled([
+      batch.commit(),
+      setCustomClaims(uid, claims),
+    ]);
+    if (saved.status === 'rejected') throw saved.reason;
+    if (claimsSet.status === 'rejected') {
+      // The sign-in entry is already written, so record that it did not complete.
+      await writeAuditLog(
+        {
+          action: 'auth.failed',
+          actorId: uid,
+          actorName: user.fullName,
+          details: `Sign-in failed for "${user.username}": could not set role claims`,
+          nowMs,
+        },
+        db,
+      );
+      throw claimsSet.reason;
+    }
+
+    let customToken: string | undefined;
+    if (!process.env.K_SERVICE) {
+      try {
+        customToken = await createCustomToken(uid, claims);
+      } catch {
+        customToken = undefined;
+      }
+    }
 
     const safeUser: StaffUser = {
       uid,

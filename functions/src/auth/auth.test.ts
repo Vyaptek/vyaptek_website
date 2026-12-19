@@ -42,6 +42,10 @@ function seedUser(
   });
 }
 
+function auditActions(db: FakeFirestore): unknown[] {
+  return [...db.store.entries()].filter(([path]) => path.startsWith('auditLogs/')).map(([, d]) => d.action);
+}
+
 describe('Auth handlers and session middleware', () => {
   it('locks account after 5 consecutive failures and refuses 6th even with right password (AC-1.3)', async () => {
     const db = new FakeFirestore();
@@ -87,6 +91,49 @@ describe('Auth handlers and session middleware', () => {
     expect(okRes.statusCode).toBe(200);
     expect((okRes.body as { customToken: string }).customToken).toBe('token-u1');
     expect(db.store.get('users/u1')?.failedLoginAttempts).toBe(0);
+  });
+
+  it('saves the session and audit entry without waiting for the role claims', async () => {
+    const db = new FakeFirestore();
+    seedUser(db, { sessionVersion: 1 });
+    let finishClaims!: () => void;
+    const handler = createLoginHandler({
+      db: db as never,
+      verifyPassword: async () => true,
+      setCustomClaims: () => new Promise<void>((resolve) => { finishClaims = resolve; }),
+      createCustomToken: async () => 'tok',
+      now: () => 10_000_000,
+    });
+    const res = createMockRes();
+    const done = handler({ body: { username: 'priya', password: 'pw' } } as Request, res as unknown as Response);
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(db.store.get('users/u1')?.sessionVersion).toBe(2);
+    expect(auditActions(db)).toEqual(['auth.login']);
+    expect(res.body).toBeUndefined(); // no response until the claims are set
+
+    finishClaims();
+    await done;
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('records the failure when the role claims cannot be set', async () => {
+    const db = new FakeFirestore();
+    seedUser(db);
+    const handler = createLoginHandler({
+      db: db as never,
+      verifyPassword: async () => true,
+      setCustomClaims: async () => { throw new Error('claims unavailable'); },
+      createCustomToken: async () => 'tok',
+      now: () => 10_000_000,
+    });
+    const res = createMockRes();
+
+    await expect(
+      handler({ body: { username: 'priya', password: 'pw' } } as Request, res as unknown as Response),
+    ).rejects.toThrow('claims unavailable');
+    expect(res.body).toBeUndefined();
+    expect(auditActions(db)).toEqual(['auth.login', 'auth.failed']);
   });
 
   it('refuses inactive account sign-in with exact message (AC-2.3)', async () => {

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth, homePathForRole } from '../auth/AuthContext';
+import { apiFetch } from '../lib/api';
 
 export default function LoginPage() {
   const { user, login, sessionNotice } = useAuth();
@@ -9,6 +10,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // The sign-in service sleeps when idle. Wake it now so it is ready by the time the form is sent.
+  useEffect(() => {
+    void apiFetch('/api/health', { skipAuth: true }).catch(() => {});
+  }, []);
 
   if (user && !user.mustChangePassword) {
     return <Navigate to={homePathForRole(user.role)} replace />;
