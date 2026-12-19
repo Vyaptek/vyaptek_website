@@ -75,8 +75,12 @@ export default function Shell({ children }: { children: ReactNode }) {
           >
             {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
-          <NavLink to={homePathForRole(user.role)} className="brand-link">
-            <span className="brand-mark" aria-hidden="true">V</span>
+          <NavLink
+            to={homePathForRole(user.role)}
+            className="brand-link"
+            onClick={() => setMenuOpen(false)}
+          >
+            <img className="brand-mark" src="/Vyaptek_logo.svg" alt="" width={28} height={28} />
             <span>Vyaptek Portal</span>
           </NavLink>
         </div>
@@ -86,7 +90,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={handleSignOut}>
             <LogOut size={16} aria-hidden="true" />
-            <span>Sign out</span>
+            <span className="signout-label">Sign out</span>
           </button>
         </div>
       </header>

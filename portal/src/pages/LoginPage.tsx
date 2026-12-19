@@ -40,7 +40,7 @@ export default function LoginPage() {
       <div className="card auth-card stack">
         <div className="stack-sm">
           <div className="row">
-            <span className="brand-mark" aria-hidden="true">V</span>
+            <img className="brand-mark" src="/Vyaptek_logo.svg" alt="" width={28} height={28} />
             <h1 style={{ fontSize: '1.375rem' }}>Vyaptek Staff Portal</h1>
           </div>
           <p className="muted">Sign in with your staff username and password.</p>

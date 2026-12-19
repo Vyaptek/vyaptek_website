@@ -97,8 +97,8 @@ export default function PersonAgendaPage() {
         </button>
       </div>
 
-      <section className="card row" style={{ justifyContent: 'space-between' }}>
-        <div className="row">
+      <section className="card row date-nav">
+        <div className="row day-buttons">
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -124,7 +124,6 @@ export default function PersonAgendaPage() {
         <input
           aria-label="Choose date"
           className="input"
-          style={{ width: 'auto' }}
           type="date"
           value={selectedDate}
           onChange={(e) => {

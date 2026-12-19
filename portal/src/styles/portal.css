@@ -11,6 +11,7 @@
   z-index: 30;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  height: var(--topbar-h);
   padding: 8px 16px;
   display: flex;
   align-items: center;
@@ -34,19 +35,27 @@
   font-size: 1rem;
   min-height: 44px;
   padding: 0 4px;
+  white-space: nowrap;
+}
+
+.topbar .btn {
+  white-space: nowrap;
+}
+
+/* Below ~360px the header only fits if Sign out is icon-only (name stays for screen readers). */
+@media (max-width: 359px) {
+  .signout-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 800;
-  font-size: 0.9375rem;
   flex: none;
 }
 
@@ -96,6 +105,22 @@
 
 .sidebar.open {
   display: flex;
+}
+
+/* On small screens the menu drops down under the sticky header, wherever the page is scrolled. */
+@media (max-width: 959px) {
+  .sidebar.open {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    right: 0;
+    z-index: 25;
+    max-height: calc(100vh - var(--topbar-h));
+    max-height: calc(100dvh - var(--topbar-h));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: var(--shadow);
+  }
 }
 
 @media (min-width: 960px) {
@@ -346,29 +371,45 @@
 .grid-2 {
   display: grid;
   gap: 14px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 640px) {
   .grid-2 {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+/* Filters pair up on phones so the results are not pushed off the first screen. */
 .grid-filters {
   display: grid;
   gap: 10px;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.grid-filters > :first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 359px) {
+  .grid-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (min-width: 640px) {
   .grid-filters {
     grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   }
+
+  .grid-filters > :first-child:nth-last-child(odd) {
+    grid-column: auto;
+  }
 }
 
 .auth-page {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -387,7 +428,9 @@
   padding: 20px;
   width: min(520px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -442,4 +485,134 @@
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-header h2 {
+  min-width: 0;
+  font-size: 1.125rem;
+  align-self: center;
+}
+
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.check-row > div {
+  min-width: 0;
+}
+
+.check-target {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px 0 0 -12px;
+}
+
+.check-target input {
+  width: 20px;
+  height: 20px;
+}
+
+.date-nav {
+  justify-content: space-between;
+}
+
+.date-nav .input {
+  width: auto;
+  min-width: 170px;
+}
+
+/* Phone layout: full-width day controls and log tables shown as stacked records. */
+@media (max-width: 639px) {
+  .grid-filters .input[type='date'] {
+    padding-inline: 8px;
+  }
+
+  .date-nav > *,
+  .date-nav .input {
+    width: 100%;
+  }
+
+  .day-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .day-buttons .btn {
+    padding: 0 6px;
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr {
+    display: block;
+  }
+
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .data-table tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table td {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    justify-items: start;
+    gap: 10px;
+    padding: 3px 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+
+  /* Keep multi-part cells (name plus username) together in the value column. */
+  .data-table td > * {
+    grid-column: 2;
+  }
+}
+
+/* iOS Safari gives date and time inputs a fixed intrinsic width that overflows narrow columns. */
+@supports (-webkit-touch-callout: none) {
+  .input[type='date'],
+  .input[type='time'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+
+  .input::-webkit-date-and-time-value {
+    min-height: 1.5em;
+    text-align: left;
+  }
 }

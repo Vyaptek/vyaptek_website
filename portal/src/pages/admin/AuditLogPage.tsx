@@ -158,10 +158,10 @@ export default function AuditLogPage() {
             <tbody>
               {filtered.map((entry) => (
                 <tr key={entry.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{formatIstDateTime(entry.createdAtMs)}</td>
-                  <td>{entry.actorName}</td>
-                  <td><span className="badge">{entry.action}</span></td>
-                  <td>{entry.details}</td>
+                  <td data-label="Time" style={{ whiteSpace: 'nowrap' }}>{formatIstDateTime(entry.createdAtMs)}</td>
+                  <td data-label="Actor">{entry.actorName}</td>
+                  <td data-label="Action"><span className="badge">{entry.action}</span></td>
+                  <td data-label="Details">{entry.details}</td>
                 </tr>
               ))}
             </tbody>

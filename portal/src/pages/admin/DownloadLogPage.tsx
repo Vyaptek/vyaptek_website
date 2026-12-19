@@ -155,17 +155,19 @@ export default function DownloadLogPage() {
             <tbody>
               {filtered.map((entry) => (
                 <tr key={entry.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{formatIstDateTime(entry.downloadedAtMs)}</td>
-                  <td>
-                    {entry.userFullName}{' '}
-                    <span className="muted">(@{entry.username})</span>
+                  <td data-label="Time" style={{ whiteSpace: 'nowrap' }}>{formatIstDateTime(entry.downloadedAtMs)}</td>
+                  <td data-label="User">
+                    <span>
+                      {entry.userFullName}{' '}
+                      <span className="muted">(@{entry.username})</span>
+                    </span>
                   </td>
-                  <td>
+                  <td data-label="Role">
                     <span className="badge badge-accent">{entry.role}</span>
                   </td>
-                  <td>{entry.product.toUpperCase()}</td>
-                  <td>v{entry.version}</td>
-                  <td>{entry.fileName}</td>
+                  <td data-label="Product">{entry.product.toUpperCase()}</td>
+                  <td data-label="Version">v{entry.version}</td>
+                  <td data-label="File">{entry.fileName}</td>
                 </tr>
               ))}
             </tbody>

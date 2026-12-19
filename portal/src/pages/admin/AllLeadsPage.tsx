@@ -262,14 +262,15 @@ export default function AllLeadsPage() {
           {filtered.map((l) => (
             <article key={l.id} className="card stack-sm">
               <div className="row" style={{ justifyContent: 'space-between' }}>
-                <div className="row">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${l.businessName}`}
-                    checked={selectedIds.includes(l.id)}
-                    onChange={() => toggleSelect(l.id)}
-                    style={{ width: 20, height: 20 }}
-                  />
+                <div className="check-row">
+                  <label className="check-target">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${l.businessName}`}
+                      checked={selectedIds.includes(l.id)}
+                      onChange={() => toggleSelect(l.id)}
+                    />
+                  </label>
                   <div>
                     <Link to={`/leads/${l.id}`}>
                       <strong>{l.businessName}</strong>

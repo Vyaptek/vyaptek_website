@@ -119,8 +119,8 @@ export default function MyAgendaPage() {
         </button>
       </div>
 
-      <section className="card row" style={{ justifyContent: 'space-between' }}>
-        <div className="row">
+      <section className="card row date-nav">
+        <div className="row day-buttons">
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -143,7 +143,7 @@ export default function MyAgendaPage() {
             Next day
           </button>
         </div>
-        <div className="field" style={{ minWidth: 170 }}>
+        <div className="field">
           <label htmlFor="agenda-date-pick" className="sr-only" style={{ position: 'absolute', left: -9999 }}>
             Choose date
           </label>

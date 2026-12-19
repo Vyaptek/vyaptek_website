@@ -34,8 +34,8 @@ export default function ModalDialog({ open, onClose, title, children }: ModalDia
       }}
     >
       <div className="stack">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h2 style={{ fontSize: '1.125rem' }}>{title}</h2>
+        <div className="modal-header">
+          <h2>{title}</h2>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
